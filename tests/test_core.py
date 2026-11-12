@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 from rdflib import Graph, URIRef
 from rdflib.compare import isomorphic
 
+from ldp_common.vocabulary import POD_tokenHash
 from tests.support import (
     TURTLE,
     bearer,
@@ -145,3 +146,31 @@ def test_policy_limit_denies_past_bound(client: TestClient, admin_token: str) ->
 
     assert client.get(f"/.engine/views/{view_id}", headers=bearer(token)).status_code == 200
     assert client.get(f"/.engine/views/{view_id}", headers=bearer(token)).status_code == 403
+
+
+def test_string_parameter_cannot_widen_scope_to_engine_state(
+    client: TestClient, admin_token: str
+) -> None:
+    """A parameter value is data, never query text: spelling the state-graph clause in a
+    string parameter must not let a generic view read the token records."""
+    client.put("/alice", content=_OWNED, headers={**bearer(admin_token), **TURTLE})
+    view_uri, view_id = create_view(
+        client,
+        admin_token,
+        template="CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o . BIND(?q AS ?probe) }",
+        params=[{"name": "q", "type": "str"}],
+    )
+    token, _ = issue_consumer_token(client, admin_token, linked_view_uri=view_uri)
+
+    delivered = client.get(
+        f"/.engine/views/{view_id}",
+        params={"q": "x FROM <urn:ldp:engine-state>"},
+        headers=bearer(token),
+    )
+    assert delivered.status_code == 200, delivered.text
+
+    graph = _graph(delivered.text)
+    # The query did run over the data: the owner's own resource is in the result.
+    assert "Alice" in {str(obj) for _, _, obj in graph}
+    assert not list(graph.triples((None, POD_tokenHash, None)))
+    assert not any(str(s).startswith("http://test.localhost/.system/") for s in graph.subjects())

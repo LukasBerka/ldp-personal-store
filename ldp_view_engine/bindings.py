@@ -3,6 +3,7 @@
 from pyparsing.exceptions import ParseException
 from rdflib.plugins.sparql.parser import parseQuery
 
+from ldp_common.sparqlscan import scan_where_group
 from ldp_common.viewmodel import ParamDecl, ParamTypeName, param_term
 
 
@@ -10,62 +11,8 @@ class BindingError(ValueError):
     """A view template could not be parameterized with the supplied bindings."""
 
 
-def _scan_where_group(query: str) -> tuple[int | None, int | None, int | None]:
-    first_brace: int | None = None
-    where_at: int | None = None
-    where_brace: int | None = None
-    i = 0
-    n = len(query)
-    while i < n:
-        ch = query[i]
-        if ch == "#":  # comment to end of line
-            nl = query.find("\n", i)
-            i = n if nl == -1 else nl
-            continue
-        if ch in "'\"":  # string literal (handles the ''' / \"\"\" long forms)
-            quote = query[i : i + 3] if query[i : i + 3] in ("'''", '"""') else ch
-            i += len(quote)
-            while i < n:
-                if query[i] == "\\":
-                    i += 2
-                    continue
-                if query.startswith(quote, i):
-                    i += len(quote)
-                    break
-                i += 1
-            continue
-        if ch == "<":  # IRI reference (cannot contain '{' or whitespace)
-            close = query.find(">", i)
-            i = n if close == -1 else close + 1
-            continue
-        if ch == "{":
-            if first_brace is None:
-                first_brace = i
-            if where_at is not None and where_brace is None:
-                where_brace = i
-            i += 1
-            continue
-        if ch.isalpha() or ch in "_?$:":
-            # Consume a whole name-ish token (keyword, ?/$ variable, or prefixed name) so
-            # a bare WHERE is matched only when it stands alone, not when it is the tail of
-            # ?where or ex:where — the ``\bWHERE\b`` regex failure this scan is built to avoid.
-            start = i
-            i += 1
-            while i < n and (query[i].isalnum() or query[i] in "_-.:"):
-                i += 1
-            if where_at is None and query[start:i].upper() == "WHERE":
-                where_at = start
-            continue
-        i += 1
-    return first_brace, where_at, where_brace
-
-
-def find_where_keyword(query: str) -> int | None:
-    return _scan_where_group(query)[1]
-
-
 def inject_values_block(query: str, block: str) -> str:
-    _, where_at, group_open = _scan_where_group(query)
+    _, where_at, group_open = scan_where_group(query)
     if where_at is None:
         raise BindingError("query has no WHERE clause to bind")
     if group_open is None:
@@ -95,7 +42,7 @@ def inject_values(template: str, bound: dict[str, str], decls: list[ParamDecl]) 
         return template
 
     block = _values_block(bound, decls)
-    first_brace, where_at, group_open = _scan_where_group(template)
+    first_brace, where_at, group_open = scan_where_group(template)
     if where_at is None:
         raise BindingError("view template has no WHERE clause to parameterize")
     if group_open is None:

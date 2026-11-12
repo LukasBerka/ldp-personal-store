@@ -17,13 +17,13 @@ import httpx
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import XSD
 
+from ldp_common.sparqlscan import find_where_keyword
 from ldp_common.vocabulary import (
     POD_TTL_PREFIX,
     POD_enforcementCount,
     POD_lastUsedAt,
     POD_viewRetrievalCount,
 )
-from ldp_view_engine.bindings import find_where_keyword
 
 # The engine bumps a shared counter with an optimistic conditional PUT; a concurrent
 # delivery that wins the race invalidates the ETag, so a bounded retry re-reads and

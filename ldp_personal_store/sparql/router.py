@@ -1,13 +1,16 @@
 """SPARQL 1.1 Protocol read-only query endpoint over the in-memory graph."""
 
-import re
 import urllib.parse
 from collections.abc import Mapping
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Request, Response
+from pyparsing import ParseResults
 from pyparsing.exceptions import ParseException
-from rdflib.plugins.sparql.sparql import SPARQLError
+from rdflib import URIRef
+from rdflib.plugins.sparql.algebra import translatePrologue
+from rdflib.plugins.sparql.parser import parseQuery
+from rdflib.plugins.sparql.sparql import Prologue, SPARQLError
 
 from ldp_common.apidocs import STORAGE_AUTH, UNAUTHORIZED, Responses, rdf_content
 from ldp_common.config import SettingsDep
@@ -16,6 +19,7 @@ from ldp_common.rdfcontent import (
     negotiate_media,
     normalize_media_type,
 )
+from ldp_common.sparqlscan import find_dataset_clauses
 from ldp_personal_store.authentication.dependencies import get_storage_token
 from ldp_personal_store.ldp.dependencies import BackendDep
 from ldp_personal_store.storage.backend import StorageBackend
@@ -98,6 +102,21 @@ def _extract_include_system(params: Mapping[str, str]) -> bool:
     return params.get(_INCLUDE_SYSTEM_PARAM) == "true"
 
 
+def _resolve_graph_ref(prologue: Prologue, ref: str) -> str:
+    if ref.startswith("<"):
+        return str(prologue.absolutize(URIRef(ref[1:-1])))
+    prefix, _, local = ref.partition(":")
+    return str(prologue.absolutize(prologue.resolvePName(prefix, local)))
+
+
+def _dataset_graphs(parsed: ParseResults, prologue: Prologue) -> list[str]:
+    clauses = getattr(parsed[1], "datasetClause", None) or []
+    return [
+        str(prologue.absolutize(clause["default" if "default" in clause else "named"]))
+        for clause in clauses
+    ]
+
+
 def _apply_state_scope(sparql: str, state_graph: str) -> tuple[str, bool]:
     """Resolve a standard ``FROM <state-graph>`` dataset clause to full-dataset scope.
 
@@ -107,6 +126,10 @@ def _apply_state_scope(sparql: str, state_graph: str) -> tuple[str, bool]:
     ``.system/`` subtree rather than a literal named graph) and evaluation widens to
     include those records.
 
+    The clause is recognised only in the parsed query; its text inside literals or
+    comments has no effect. That is what keeps a consumer's string parameter, which the
+    engine injects as a literal into a ``VALUES`` block, from ever widening the scope.
+
     Faithfulness caveat: a strict store answers ``FROM <g>`` by *narrowing* the default
     graph to ``g`` alone; this store instead *widens* to the union of data and state. The
     results coincide for every query the engine issues (each selects on terms unique to
@@ -114,10 +137,31 @@ def _apply_state_scope(sparql: str, state_graph: str) -> tuple[str, bool]:
     and state only on a strict store. The realization is faithful for the engine's fixed
     queries, not for arbitrary state↔data joins.
     """
-    pattern = re.compile(r"\bFROM\s+(?:NAMED\s+)?<" + re.escape(state_graph) + r">", re.IGNORECASE)
-    if pattern.search(sparql):
-        return pattern.sub(" ", sparql), True
-    return sparql, False
+    try:
+        parsed = parseQuery(sparql)
+    except ParseException:
+        # Left for the evaluation path, which answers the same syntax error with its 400.
+        return sparql, False
+    try:
+        prologue = translatePrologue(cast(ParseResults, parsed[0]), None)
+        graphs = _dataset_graphs(parsed, prologue)
+    except Exception:  # noqa: BLE001  rdflib raises bare Exception on an unknown prefix
+        return sparql, False
+    if state_graph not in graphs:
+        return sparql, False
+
+    stripped = sparql
+    # Cut from the end so earlier offsets stay valid.
+    for span in reversed(find_dataset_clauses(sparql)):
+        if _resolve_graph_ref(prologue, span.graph) == state_graph:
+            stripped = f"{stripped[: span.start]} {stripped[span.end :]}"
+    try:
+        reparsed = parseQuery(stripped)
+    except ParseException as exc:
+        raise HTTPException(status_code=400, detail="unsupported dataset clause") from exc
+    if getattr(reparsed[1], "datasetClause", None):
+        raise HTTPException(status_code=400, detail="unsupported dataset clause")
+    return stripped, True
 
 
 def _decode_utf8(body: bytes) -> str:
