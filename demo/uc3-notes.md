@@ -48,7 +48,7 @@ curl -G http://localhost:8000/.engine/views/lecture-notes \
 ```
 
 ```turtle
-<http://localhost:8000/.engine/blob/lecture-notes?uri=...eigenvalues&...>
+<http://localhost:8000/notes/linear-algebra/eigenvalues>
     dct:title "Eigenvalues and diagonalization" ;
     note:topic "spectral-theory" ;
     dct:created "2026-04-21" ;

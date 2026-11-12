@@ -174,3 +174,41 @@ def test_string_parameter_cannot_widen_scope_to_engine_state(
     assert "Alice" in {str(obj) for _, _, obj in graph}
     assert not list(graph.triples((None, POD_tokenHash, None)))
     assert not any(str(s).startswith("http://test.localhost/.system/") for s in graph.subjects())
+
+
+_EVENT = (
+    b'<http://test.localhost/standup> <http://example.org/title> "Standup" .\n'
+    b'<http://test.localhost/standup> <http://example.org/privateNote> "do not share" .'
+)
+_EVENT_TEMPLATE = (
+    "CONSTRUCT { ?e <http://example.org/title> ?t } WHERE { ?e <http://example.org/title> ?t }"
+)
+
+
+def test_rdf_resource_named_in_a_result_never_leaves_the_pod(
+    client: TestClient, admin_token: str
+) -> None:
+    """Only the CONSTRUCT result leaves the pod: an RDF resource the result names keeps its
+    own URI, and no engine route hands the consumer the full stored document behind it."""
+    event_uri = "http://test.localhost/standup"
+    client.put("/standup", content=_EVENT, headers={**bearer(admin_token), **TURTLE})
+    view_uri, view_id = create_view(client, admin_token, template=_EVENT_TEMPLATE)
+    token, _ = issue_consumer_token(client, admin_token, linked_view_uri=view_uri)
+
+    delivered = client.get(f"/.engine/views/{view_id}", headers=bearer(token))
+    assert delivered.status_code == 200
+    graph = _graph(delivered.text)
+    assert set(graph.subjects()) == {URIRef(event_uri)}
+    assert "/.engine/blob/" not in delivered.text
+
+    proxied = client.get(
+        f"/.engine/blob/{view_id}", params={"uri": event_uri}, headers=bearer(token)
+    )
+    assert proxied.status_code == 404
+
+    direct = client.get("/standup", headers=bearer(token))
+    assert direct.status_code == 401
+
+    for response in (delivered, proxied, direct):
+        assert "do not share" not in response.text
+        assert "privateNote" not in response.text

@@ -12,6 +12,7 @@ engine; the data source carries its own configurable credential and namespace.
 """
 
 import base64
+import re
 
 import httpx
 from rdflib import Graph, Literal, URIRef
@@ -20,6 +21,7 @@ from rdflib.namespace import XSD
 from ldp_common.sparqlscan import find_where_keyword
 from ldp_common.vocabulary import (
     POD_TTL_PREFIX,
+    LDP_NonRDFSource,
     POD_enforcementCount,
     POD_lastUsedAt,
     POD_viewRetrievalCount,
@@ -48,6 +50,22 @@ class UpstreamNotFound(UpstreamError):  # noqa: N818  intentional domain name
 
 def _with_trailing_slash(url: str) -> str:
     return url if url.endswith("/") else url + "/"
+
+
+# One link-value of an RFC 8288 Link header: the target, then its parameters up to the next
+# target. httpx's ``Response.links`` keys links by rel, so several rel="type" links (LDP sends
+# ldp:Resource and the interaction model together) would collapse into one.
+_LINK_VALUE = re.compile(r"<([^>]*)>([^<]*)")
+_REL_PARAM = re.compile(r"""\brel\s*=\s*(?:"([^"]*)"|([^\s;,]+))""", re.IGNORECASE)
+
+
+def _link_types(link_header: str) -> set[str]:
+    types: set[str] = set()
+    for target, params in _LINK_VALUE.findall(link_header):
+        rel = _REL_PARAM.search(params)
+        if rel and "type" in (rel.group(1) or rel.group(2)).split():
+            types.add(target)
+    return types
 
 
 def _auth_headers(scheme: str, credential: str | None) -> dict[str, str]:
@@ -193,7 +211,13 @@ class StorageClient:
         return [{name: cell["value"] for name, cell in row.items()} for row in rows]
 
     async def open_binary_stream(self, uri: str) -> httpx.Response:
-        """Open a streaming LDP GET for a data-source binary; the caller must close it."""
+        """Open a streaming LDP GET for a data-source binary; the caller must close it.
+
+        A response whose ``Link`` header types the target but not as an LDP-NR is refused
+        as not found: whatever selected *uri*, this path never streams an RDF document.
+        LDP requires a server to advertise the interaction model, so a conforming store
+        always sends the type on a binary.
+        """
         request = self._http.build_request("GET", self._data_url(uri), headers=self._data_headers)
         response = await self._http.send(request, stream=True)
         if response.status_code != 200:
@@ -201,6 +225,10 @@ class StorageClient:
             if response.status_code == 404:
                 raise UpstreamNotFound(uri)
             raise UpstreamError(response.status_code)
+        link_header = ", ".join(response.headers.get_list("Link"))
+        if link_header and str(LDP_NonRDFSource) not in _link_types(link_header):
+            await response.aclose()
+            raise UpstreamNotFound(uri)
         return response
 
     async def _read_record_with_etag(self, uri: str) -> tuple[Graph, str]:

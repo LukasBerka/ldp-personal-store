@@ -20,7 +20,7 @@ from ldp_view_engine.authentication import EngineConsumerDep, StorageDep
 from ldp_view_engine.bindings import BindingError, inject_values
 from ldp_view_engine.client import StorageClient, UpstreamNotFound
 from ldp_view_engine.policy import check_policy
-from ldp_view_engine.rewrite import rewrite_upstream_uris
+from ldp_view_engine.rewrite import rewrite_upstream_uris, select_binary_uris
 
 router = APIRouter(prefix="/.engine", tags=["engine"])
 
@@ -68,10 +68,11 @@ async def _record_delivery(
         "type. The bearer token must link this view (discover ids and parameter shapes "
         "at `/.engine/discovery`). Declared parameters are optional: supply any as a "
         "query-string field, `?name=value`, to narrow the result; omit them to receive "
-        "the view's full, un-narrowed output. Pod-local resource references in the "
-        "result — including "
-        "binaries — are rewritten to `/.engine/blob/{view_id}?…` proxy URLs; dereference "
-        "them as-is with the same token. Each successful delivery counts against the "
+        "the view's full, un-narrowed output. Pod-local binaries referenced in the "
+        "result are rewritten to `/.engine/blob/{view_id}?…` proxy URLs; dereference "
+        "them as-is with the same token. URIs of RDF resources stay as they are: they "
+        "name the resource but cannot be dereferenced with a consumer token, since the "
+        "view result is the whole slice shared. Each successful delivery counts against the "
         "grant's policy ceilings; a denial is a `403` whose `detail` names the violated "
         "constraint (e.g. `policy: max retrievals reached`)."
     ),
@@ -120,8 +121,8 @@ async def get_view(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     result = await storage.construct(query)
 
-    # Replace raw storage URIs of shared resources with gated engine proxy URLs so
-    # the consumer follows every reference through the engine, never storage directly.
+    # Replace raw storage URIs of shared binaries with gated engine proxy URLs so the
+    # consumer fetches their bytes through the engine, never from storage directly.
     engine_base = str(request.app.state.engine_ns)
     out_graph = await rewrite_upstream_uris(
         result, settings.effective_data_source_base_uri, engine_base, view_id, bound, storage
@@ -138,14 +139,15 @@ async def get_view(
 @router.get(
     "/blob/{view_id}",
     operation_id="getViewBlob",
-    summary="Dereference a proxied resource from a view result (consumer)",
+    summary="Dereference a proxied binary from a view result (consumer)",
     description=(
         "The gated proxy behind the rewritten URLs inside view results. Clients normally "
         "dereference those URLs verbatim — they already carry `uri` and the view's "
         "parameter bindings. The engine re-validates the token and scope, re-runs the "
         "view's CONSTRUCT with the supplied bindings, confirms the target still appears "
-        "in the current result, and only then streams the resource with its stored media "
-        "type. Deliveries count against the same policy ceilings as the primary view."
+        "in the current result and is a binary (an LDP-NR), and only then streams it with "
+        "its stored media type. Deliveries count against the same policy ceilings as the "
+        "primary view."
     ),
     response_class=Response,
     responses={
@@ -171,7 +173,7 @@ async def get_view(
         404: {
             "description": (
                 "No view at this id, the target no longer appears in the view's current "
-                "result, or the upstream resource is gone."
+                "result, it is not a binary, or the upstream resource is gone."
             )
         },
         422: {"description": "A supplied parameter fails its declared type check."},
@@ -186,7 +188,7 @@ async def get_view(
                 "required": True,
                 "schema": {"type": "string"},
                 "description": (
-                    "The pod-local URI of the shared resource, percent-encoded — present "
+                    "The pod-local URI of the shared binary, percent-encoded — present "
                     "in rewritten proxy URLs already. Any view parameters used on the "
                     "primary fetch must accompany it with the same values, so the proxy "
                     "re-runs the identical (equally narrowed) CONSTRUCT."
@@ -239,7 +241,9 @@ async def get_blob(
         for term in (subject, obj)
         if isinstance(term, URIRef)
     }
-    if upstream_uri not in result_terms:
+    # An RDF resource named in the result answers exactly like a URI absent from it, so
+    # the route neither serves the full stored document nor reveals that it exists.
+    if upstream_uri not in result_terms or upstream_uri not in await select_binary_uris(storage):
         raise HTTPException(status_code=404)
 
     try:

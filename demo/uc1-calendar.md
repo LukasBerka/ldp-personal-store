@@ -214,11 +214,11 @@ curl -G http://localhost:8000/.engine/views/schedule-window \
 ```
 
 ```turtle
-<http://localhost:8000/.engine/blob/schedule-window?uri=...sprint-review&...>
+<http://localhost:8000/calendar/work/sprint-review>
     cal:date "2026-07-10" ;
     dct:title "Sprint review" .
 
-<http://localhost:8000/.engine/blob/schedule-window?uri=...standup&...>
+<http://localhost:8000/calendar/work/standup>
     cal:date "2026-07-06" ;
     dct:title "Team standup" .
 ```
@@ -226,8 +226,10 @@ curl -G http://localhost:8000/.engine/views/schedule-window \
 Read what is *not* there: no `cal:privateNote`, no `cal:attendee`, no
 `cal:location` — the view never selected them — and no *Quarterly planning
 offsite*, whose August date falls outside the requested window. The subjects
-are not raw storage URIs either: the engine rewrote them into gated
-`/.engine/blob/` URLs, the only form of reference a consumer can follow.
+keep the events' own URIs, but only as names: dereferencing one needs the owner
+token (the consumer token gets `401`), and the engine's `/.engine/blob/` proxy
+serves binaries only, so the full stored event, private note included, never
+leaves the pod. The response above is the whole slice.
 
 ## 7. The boundaries, demonstrated
 

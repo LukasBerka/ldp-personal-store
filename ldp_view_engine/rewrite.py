@@ -1,4 +1,4 @@
-"""Rewrite upstream resource URIs in a view's CONSTRUCT result into gated proxy URLs."""
+"""Rewrite upstream binary URIs in a view's CONSTRUCT result into gated proxy URLs."""
 
 from urllib.parse import quote
 
@@ -7,10 +7,17 @@ from rdflib.term import Node
 
 from ldp_view_engine.client import StorageClient
 
-# Every stored resource — RDF documents and the metadata sidecar of each binary — is a
-# subject in the data scope, so a plain distinct-subjects query lists them without the
-# non-portable GRAPH-per-resource trick or reaching into engine state.
-_RESOURCE_URIS_QUERY = "SELECT DISTINCT ?r WHERE { ?r ?p ?o }"
+# Only binaries are proxied. An RDF resource's URI in a result stays a bare identifier: its
+# content would be the full stored document, not the view's slice, and the data plane that
+# could dereference it requires the owner credential. A binary's metadata sidecar types the
+# binary's own URI as ldp:NonRDFSource in the data scope, so this query needs neither the
+# engine's state nor a store-specific per-resource graph.
+_BINARY_URIS_QUERY = "SELECT DISTINCT ?r WHERE { ?r a <http://www.w3.org/ns/ldp#NonRDFSource> }"
+
+
+async def select_binary_uris(storage: StorageClient) -> set[str]:
+    """The URIs of every LDP-NR in the data source."""
+    return {row["r"] for row in await storage.select_data(_BINARY_URIS_QUERY) if "r" in row}
 
 
 async def rewrite_upstream_uris(
@@ -21,7 +28,7 @@ async def rewrite_upstream_uris(
     bound_params: dict[str, str],
     storage: StorageClient,
 ) -> Graph:
-    """Return a new graph with upstream resource URIs rewritten to engine proxy URLs.
+    """Return a new graph with upstream binary URIs rewritten to engine proxy URLs.
 
     An "upstream" URI is one under *data_source_base* — the namespace the data source's
     resources carry — which is independent of the engine's own public base.
@@ -34,10 +41,10 @@ async def rewrite_upstream_uris(
     if not candidates:
         return graph
 
-    existing = {row["r"] for row in await storage.select_data(_RESOURCE_URIS_QUERY) if "r" in row}
+    binaries = await select_binary_uris(storage)
     mapping: dict[URIRef, URIRef] = {}
     for uri in candidates:
-        if str(uri) in existing:
+        if str(uri) in binaries:
             pairs = {"uri": str(uri), **bound_params}
             query_string = "&".join(
                 f"{quote(key, safe='')}={quote(value, safe='')}" for key, value in pairs.items()

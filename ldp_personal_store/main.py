@@ -129,8 +129,9 @@ binary. The system vocabulary uses the prefix `pod:` =
 
 1. `GET /.engine/discovery` — list the views this token unlocks, with their parameter shapes.
 2. `GET /.engine/views/{id}?param=value…` — fetch a view's result.
-3. Results reference other shared resources (including binaries) only through
-   `/.engine/blob/{id}?uri=…` proxy URLs; dereference them with the same token, unchanged.
+3. Results reference shared binaries only through `/.engine/blob/{id}?uri=…` proxy
+   URLs; dereference them with the same token, unchanged. URIs of RDF resources stay as
+   plain identifiers: the view result is the whole slice, and the raw store is owner-only.
 
 ## Error contract
 
