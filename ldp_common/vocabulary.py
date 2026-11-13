@@ -72,6 +72,7 @@ POD_contentTypeHint: URIRef = POD.contentTypeHint  # xsd:string suggested respon
 POD_parameter: URIRef = POD.parameter  # view -> parameter blank node
 POD_paramName: URIRef = POD.paramName  # xsd:string SPARQL variable name (no leading '?')
 POD_paramType: URIRef = POD.paramType  # xsd:string: 'str' | 'int' | 'iri' | 'date' | 'dateTime'
+POD_optional: URIRef = POD.optional  # xsd:boolean on a parameter node; absent means required
 
 # Access-policy terms
 POD_Policy: URIRef = POD.Policy  # rdf:type marker on a policy resource

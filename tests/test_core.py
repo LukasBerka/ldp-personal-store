@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from rdflib import Graph, URIRef
 from rdflib.compare import isomorphic
+from rdflib.namespace import DCTERMS
 
 from ldp_common.vocabulary import POD_tokenHash
 from tests.support import (
@@ -240,3 +241,50 @@ def test_view_slug_never_silently_replaces_an_existing_view(
     assert second.status_code == 409
     stored = client.get("/.system/views/schedule", headers=bearer(admin_token))
     assert '"one"' in stored.text
+
+
+_EVENTS = (
+    b"@prefix dct: <http://purl.org/dc/terms/> .\n"
+    b"@prefix cal: <http://example.org/cal#> .\n"
+    b"@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n"
+    b'<http://test.localhost/e1> dct:title "Standup" ; cal:date "2026-07-06"^^xsd:date .\n'
+    b'<http://test.localhost/e2> dct:title "Review" ; cal:date "2026-07-10"^^xsd:date .\n'
+    b'<http://test.localhost/e3> dct:title "Offsite" ; cal:date "2026-08-03"^^xsd:date .'
+)
+_SCHEDULE_TEMPLATE = (
+    "PREFIX dct: <http://purl.org/dc/terms/> PREFIX cal: <http://example.org/cal#> "
+    "CONSTRUCT { ?e dct:title ?t ; cal:date ?d } "
+    "WHERE { ?e dct:title ?t ; cal:date ?d . FILTER (?d >= ?from && ?d <= ?to) }"
+)
+
+
+def test_view_parameters_are_required_unless_declared_optional(
+    client: TestClient, admin_token: str
+) -> None:
+    """The user documentation's schedule view: both bounds return the events in the window;
+    omitting a bound is refused with 422 naming it, never answered with an empty graph."""
+    client.put("/events", content=_EVENTS, headers={**bearer(admin_token), **TURTLE})
+    view_uri, view_id = create_view(
+        client,
+        admin_token,
+        template=_SCHEDULE_TEMPLATE,
+        params=[{"name": "from", "type": "date"}, {"name": "to", "type": "date"}],
+    )
+    token, _ = issue_consumer_token(client, admin_token, linked_view_uri=view_uri)
+
+    window = client.get(
+        f"/.engine/views/{view_id}",
+        params={"from": "2026-07-06", "to": "2026-07-20"},
+        headers=bearer(token),
+    )
+    assert window.status_code == 200
+    assert {str(t) for t in _graph(window.text).objects(None, DCTERMS.title)} == {
+        "Standup",
+        "Review",
+    }
+
+    missing = client.get(
+        f"/.engine/views/{view_id}", params={"to": "2026-07-20"}, headers=bearer(token)
+    )
+    assert missing.status_code == 422
+    assert "from" in missing.json()["detail"]

@@ -16,6 +16,7 @@ from ldp_common.vocabulary import (
     LDP_contains,
     LDP_RDFSource,
     LDP_Resource,
+    POD_optional,
     POD_parameter,
     POD_paramName,
     POD_paramType,
@@ -49,6 +50,7 @@ async def _describe_member(
         graph.add((member, POD_parameter, pnode))
         graph.add((pnode, POD_paramName, Literal(param.name)))
         graph.add((pnode, POD_paramType, Literal(param.type)))
+        graph.add((pnode, POD_optional, Literal(param.optional)))
 
 
 @router.get(
@@ -60,9 +62,9 @@ async def _describe_member(
         "request, whose members are the views the presented token links. Each member "
         "carries `dcterms:title`, `dcterms:description`, and one `pod:parameter` node "
         "per query-string parameter (`pod:paramName`, `pod:paramType` of `str`, `int`, "
-        "`iri`, `date`, or `dateTime`) the view expects at `/.engine/views/{view_id}`. A "
-        "grant with no views "
-        "yields a valid empty container."
+        "`iri`, `date`, or `dateTime`, and `pod:optional`) the view expects at "
+        "`/.engine/views/{view_id}`. A parameter with `pod:optional false` is required: "
+        "omitting it answers `422`. A grant with no views yields a valid empty container."
     ),
     response_class=Response,
     responses={
@@ -75,7 +77,8 @@ async def _describe_member(
             "<https://pod.example/.engine/views/reading-list> a pod:View ;\n"
             '    dcterms:title "Reading list" ;\n'
             '    dcterms:description "Public books, filtered by author" ;\n'
-            '    pod:parameter [ pod:paramName "author" ; pod:paramType "str" ] .',
+            '    pod:parameter [ pod:paramName "author" ; pod:paramType "str" ;\n'
+            "                    pod:optional false ] .",
         ),
         401: UNAUTHORIZED,
         502: {"description": "The engine could not reach storage (its credential may be revoked)."},

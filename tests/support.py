@@ -14,6 +14,7 @@ from ldp_common.vocabulary import (
     POD_maxRetrievals,
     POD_maxViewRetrievals,
     POD_minInterval,
+    POD_optional,
     POD_parameter,
     POD_paramName,
     POD_paramType,
@@ -55,7 +56,7 @@ def create_view(
     title: str = "test view",
     template: str = DEFAULT_TEMPLATE,
     content_type_hint: str = "text/turtle",
-    params: list[dict[str, str]] | None = None,
+    params: list[dict[str, str | bool]] | None = None,
     max_view_retrievals: int | None = None,
 ) -> tuple[str, str]:
     """POST a view definition as Turtle and return its ``(view_uri, view_id)``."""
@@ -131,7 +132,7 @@ def view_turtle(
     title: str,
     template: str,
     content_type_hint: str | None = "text/turtle",
-    params: list[dict[str, str]] | None = None,
+    params: list[dict[str, str | bool]] | None = None,
     max_view_retrievals: int | None = None,
     description: str = "",
 ) -> str:
@@ -150,6 +151,8 @@ def view_turtle(
         graph.add((subject, POD_parameter, pnode))
         graph.add((pnode, POD_paramName, Literal(param["name"])))
         graph.add((pnode, POD_paramType, Literal(param["type"])))
+        if param.get("optional"):
+            graph.add((pnode, POD_optional, Literal(True)))
     if max_view_retrievals is not None:
         graph.add((subject, POD_maxViewRetrievals, Literal(max_view_retrievals)))
     return graph.serialize(format="turtle")

@@ -127,7 +127,7 @@ pod:contentTypeHint a rdf:Property ;
 
 pod:parameter a rdf:Property ;
     rdfs:label      "parameter" ;
-    rdfs:comment    "A consumer-suppliable parameter of the view, carrying pod:paramName and pod:paramType." ;
+    rdfs:comment    "A consumer-suppliable parameter of the view, carrying pod:paramName, pod:paramType, and optionally pod:optional." ;
     rdfs:domain     pod:View ;
     rdfs:isDefinedBy <https://lukasberka.github.io/ldp-personal-store/vocab> .
 
@@ -141,6 +141,12 @@ pod:paramType a rdf:Property ;
     rdfs:label      "parameter type" ;
     rdfs:comment    "A parameter's value type: one of 'str', 'int', 'iri', 'date', or 'dateTime'." ;
     rdfs:range      xsd:string ;
+    rdfs:isDefinedBy <https://lukasberka.github.io/ldp-personal-store/vocab> .
+
+pod:optional a rdf:Property ;
+    rdfs:label      "optional" ;
+    rdfs:comment    "Whether consumers may omit the parameter. Absent or false, the parameter is required and a request without it is refused; true, an omitted parameter is left unbound." ;
+    rdfs:range      xsd:boolean ;
     rdfs:isDefinedBy <https://lukasberka.github.io/ldp-personal-store/vocab> .
 
 #################################################################

@@ -66,9 +66,10 @@ async def _record_delivery(
     description=(
         "Run the view's CONSTRUCT and return the result in the view's declared content "
         "type. The bearer token must link this view (discover ids and parameter shapes "
-        "at `/.engine/discovery`). Declared parameters are optional: supply any as a "
-        "query-string field, `?name=value`, to narrow the result; omit them to receive "
-        "the view's full, un-narrowed output. Pod-local binaries referenced in the "
+        "at `/.engine/discovery`). Supply each declared parameter as a query-string "
+        "field, `?name=value`. Every parameter is required unless discovery marks it "
+        "`pod:optional true`; an omitted optional one stays unbound. Pod-local binaries "
+        "referenced in the "
         "result are rewritten to `/.engine/blob/{view_id}?…` proxy URLs; dereference "
         "them as-is with the same token. URIs of RDF resources stay as they are: they "
         "name the resource but cannot be dereferenced with a consumer token, since the "
@@ -87,7 +88,12 @@ async def _record_delivery(
             )
         },
         404: {"description": "No view definition at this id."},
-        422: {"description": "A supplied parameter fails its declared type check."},
+        422: {
+            "description": (
+                "A required parameter is missing (`detail` names it) or a supplied one "
+                "fails its declared type check."
+            )
+        },
         502: {"description": "The engine could not reach storage (its credential may be revoked)."},
     },
     openapi_extra={"security": CONSUMER_AUTH},
@@ -176,7 +182,12 @@ async def get_view(
                 "result, it is not a binary, or the upstream resource is gone."
             )
         },
-        422: {"description": "A supplied parameter fails its declared type check."},
+        422: {
+            "description": (
+                "A required parameter is missing (`detail` names it) or a supplied one "
+                "fails its declared type check."
+            )
+        },
         502: {"description": "The engine could not reach storage (its credential may be revoked)."},
     },
     openapi_extra={

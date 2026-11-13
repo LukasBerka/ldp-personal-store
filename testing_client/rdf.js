@@ -28,6 +28,7 @@ const RDF = (function () {
     parameter: NS.pod + 'parameter',
     paramName: NS.pod + 'paramName',
     paramType: NS.pod + 'paramType',
+    optional: NS.pod + 'optional',
     maxViewRetrievals: NS.pod + 'maxViewRetrievals',
     viewRetrievalCount: NS.pod + 'viewRetrievalCount',
     linkedView: NS.pod + 'linkedView',
@@ -353,7 +354,8 @@ const RDF = (function () {
     lines.push(`    pod:contentTypeHint ${str(contentType || 'text/turtle')}`);
     if (maxRetrievals !== '' && maxRetrievals != null) lines.push(`    pod:maxViewRetrievals ${typed(maxRetrievals, 'integer')}`);
     for (const p of params) {
-      lines.push(`    pod:parameter [ pod:paramName ${str(p.name)} ; pod:paramType ${str(p.type)} ]`);
+      const flag = p.optional ? ' ; pod:optional true' : '';
+      lines.push(`    pod:parameter [ pod:paramName ${str(p.name)} ; pod:paramType ${str(p.type)}${flag} ]`);
     }
     return body + lines.join(' ;\n') + ' .\n';
   }

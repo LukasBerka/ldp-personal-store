@@ -7,13 +7,14 @@ from rdflib import Literal as RDFLiteral
 from rdflib.namespace import RDF, XSD
 
 from ldp_common.sparqlparse import parse_query
-from ldp_common.viewmodel import ParamDecl, _value_str
+from ldp_common.viewmodel import ParamDecl, _value_str, is_optional
 from ldp_common.vocabulary import (
     DC_description,
     DC_title,
     POD_constructTemplate,
     POD_contentTypeHint,
     POD_maxViewRetrievals,
+    POD_optional,
     POD_parameter,
     POD_paramName,
     POD_paramType,
@@ -50,12 +51,18 @@ def parse_view_submission(graph: Graph) -> ViewSubmission:
 
     params: list[ParamDecl] = []
     for pnode in graph.objects(subject, POD_parameter):
+        flag = graph.value(pnode, POD_optional)
+        if flag is not None and not (
+            isinstance(flag, RDFLiteral) and isinstance(flag.toPython(), bool)
+        ):
+            raise ValueError(f"pod:optional must be the boolean literal true or false, got {flag}")
         try:
             params.append(
                 ParamDecl.model_validate(
                     {
                         "name": _value_str(graph, pnode, POD_paramName),
                         "type": _value_str(graph, pnode, POD_paramType),
+                        "optional": is_optional(graph, pnode),
                     }
                 )
             )
@@ -139,4 +146,5 @@ def to_view_graph(
         graph.add((subject, POD_parameter, pnode))
         graph.add((pnode, POD_paramName, RDFLiteral(param.name, datatype=XSD.string)))
         graph.add((pnode, POD_paramType, RDFLiteral(param.type, datatype=XSD.string)))
+        graph.add((pnode, POD_optional, RDFLiteral(param.optional, datatype=XSD.boolean)))
     return graph

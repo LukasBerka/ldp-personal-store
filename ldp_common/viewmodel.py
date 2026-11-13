@@ -17,6 +17,7 @@ from ldp_common.vocabulary import (
     DC_title,
     POD_constructTemplate,
     POD_contentTypeHint,
+    POD_optional,
     POD_parameter,
     POD_paramName,
     POD_paramType,
@@ -46,6 +47,9 @@ def param_term(value: str, param_type: ParamTypeName) -> URIRef | RDFLiteral:
 class ParamDecl(BaseModel):
     name: str
     type: ParamTypeName
+    # Required unless the owner opts out: an omitted parameter leaves its variable
+    # unbound, which widens a triple-pattern view and empties a filter-only one.
+    optional: bool = False
 
 
 class ViewRecord(BaseModel):
@@ -62,6 +66,12 @@ def _value_str(graph: Graph, subject: Node, predicate: URIRef) -> str:
     return str(value) if value is not None else ""
 
 
+def is_optional(graph: Graph, pnode: Node) -> bool:
+    """Whether the parameter node *pnode* is declared ``pod:optional true``."""
+    value = graph.value(pnode, POD_optional)
+    return isinstance(value, RDFLiteral) and value.toPython() is True
+
+
 def parse_view_record(graph: Graph, uri: str) -> ViewRecord:
     """Reconstruct a ViewRecord from its stored RDF triples."""
     subject = URIRef(uri)
@@ -72,6 +82,7 @@ def parse_view_record(graph: Graph, uri: str) -> ViewRecord:
                 {
                     "name": _value_str(graph, pnode, POD_paramName),
                     "type": _value_str(graph, pnode, POD_paramType),
+                    "optional": is_optional(graph, pnode),
                 }
             )
         )
@@ -97,11 +108,16 @@ def bind_params(decls: list[ParamDecl], raw: dict[str, str]) -> dict[str, str]:
     """Validate supplied *raw* query-string values against *decls*; return an
     initBindings-ready dict.
 
-    Parameters are optional: a declared parameter absent from *raw* is left
-    unbound, so its SPARQL variable stays free and the view is not narrowed on
-    that axis (a request with no parameters returns the view's full result).
-    Only supplied values are type-checked and bound.
+    Every declared parameter is required unless declared optional; a request that
+    omits a required one raises ValueError naming all the missing names. An omitted
+    optional parameter is left unbound, so its SPARQL variable stays free: a triple
+    pattern using it matches any value and the view widens on that axis, while a
+    FILTER over it errors on every row and drops them all. Only supplied values are
+    type-checked and bound.
     """
+    missing = [decl.name for decl in decls if not decl.optional and decl.name not in raw]
+    if missing:
+        raise ValueError(f"Missing required parameters: {', '.join(missing)}")
     bound: dict[str, str] = {}
     for decl in decls:
         if decl.name not in raw:

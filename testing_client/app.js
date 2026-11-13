@@ -171,9 +171,13 @@ function paramRow(container, values = {}) {
   const nameI = el('input', { class: 'grow', spellcheck: 'false', placeholder: 'name', value: values.name || '' });
   const typeS = el('select');
   for (const t of ['str', 'int', 'iri', 'date', 'dateTime']) typeS.appendChild(el('option', { value: t, selected: values.type === t }, t));
+  // Parameters are required unless declared optional; the pod answers 422 when a
+  // required one is omitted.
+  const optI = el('input', { type: 'checkbox', checked: !!values.optional });
   const row = el('div', { class: 'param-row' }, nameI, typeS,
+    el('label', { class: 'small', title: 'Consumers may omit it (left unbound)' }, optI, ' optional'),
     el('button', { class: 'mini', onclick: () => row.remove() }, '✕'));
-  row._get = () => ({ name: nameI.value.trim(), type: typeS.value });
+  row._get = () => ({ name: nameI.value.trim(), type: typeS.value, optional: optI.checked });
   container.appendChild(row);
   return row;
 }
@@ -194,8 +198,10 @@ function typedParamInput(p) {
   else if (type === 'date') input = el('input', { type: 'date' });
   else if (type === 'dateTime') input = el('input', { type: 'datetime-local', step: '1' });
   else input = el('input', { spellcheck: 'false', placeholder: type === 'iri' ? 'absolute IRI' : 'value' });
+  input.required = !p.optional;
   const row = el('label', { class: 'field' },
-    el('span', {}, p.name + ' ', el('span', { class: 'chip type', text: type })), input);
+    el('span', {}, p.name + ' ', el('span', { class: 'chip type', text: type }),
+      p.optional ? el('span', { class: 'muted small', text: ' optional' }) : ''), input);
   const get = () => { let v = input.value; if (type === 'dateTime' && v && v.length === 16) v += ':00'; return { name: p.name, value: v }; };
   return { row, get };
 }
@@ -357,12 +363,13 @@ async function viewCard(uri) {
     desc = RDF.value(tr, subj, RDF.T.description) || '';
     params = RDF.objects(tr, subj, RDF.T.parameter).map((o) => ({
       name: RDF.value(tr, o.value, RDF.T.paramName), type: RDF.value(tr, o.value, RDF.T.paramType),
+      optional: RDF.value(tr, o.value, RDF.T.optional) === 'true',
     }));
   }
   item.appendChild(el('div', { class: 'item-head' },
     el('span', { class: 'item-title', text: title }), el('span', { class: 'item-id', text: id })));
   if (desc) item.appendChild(el('div', { class: 'item-desc', text: desc }));
-  if (params.length) item.appendChild(el('div', {}, ...params.map((p) => el('span', { class: 'chip' }, p.name + ' : ' + p.type))));
+  if (params.length) item.appendChild(el('div', {}, ...params.map((p) => el('span', { class: 'chip' }, p.name + ' : ' + p.type + (p.optional ? ' (optional)' : '')))));
   const body = el('div', { class: 'item-body' });
   item.appendChild(el('div', { class: 'item-actions' },
     el('button', { class: 'btn ghost small', onclick: () => inspectView(id, body) }, 'Definition'),
@@ -626,6 +633,7 @@ function discoverCard(memberUri, tr) {
   const desc = RDF.value(tr, memberUri, RDF.T.description) || '';
   const params = RDF.objects(tr, memberUri, RDF.T.parameter).map((o) => ({
     name: RDF.value(tr, o.value, RDF.T.paramName), type: RDF.value(tr, o.value, RDF.T.paramType),
+      optional: RDF.value(tr, o.value, RDF.T.optional) === 'true',
   }));
   const item = el('div', { class: 'item' });
   item.appendChild(el('div', { class: 'item-head' },
