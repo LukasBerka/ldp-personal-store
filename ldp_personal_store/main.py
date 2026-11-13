@@ -22,6 +22,7 @@ from ldp_personal_store.authentication.tokens_store import (
     bootstrap_engine_token,
 )
 from ldp_personal_store.bootstrap import init_root_container
+from ldp_personal_store.ldp.dependencies import add_storage_error_handler
 from ldp_personal_store.ldp.router import add_constraints_route
 from ldp_personal_store.ldp.router import router as ldp_router
 from ldp_personal_store.sparql.router import router as sparql_router
@@ -214,6 +215,7 @@ add_cors(app, get_cors_settings())
 install_openapi_security(app)
 add_health(app, __version__)
 add_constraints_route(app)
+add_storage_error_handler(app)
 
 
 @app.exception_handler(UpstreamError)

@@ -9,7 +9,6 @@ from pyparsing import ParseResults
 from pyparsing.exceptions import ParseException
 from rdflib import URIRef
 from rdflib.plugins.sparql.algebra import translatePrologue
-from rdflib.plugins.sparql.parser import parseQuery
 from rdflib.plugins.sparql.sparql import Prologue, SPARQLError
 
 from ldp_common.apidocs import STORAGE_AUTH, UNAUTHORIZED, Responses, rdf_content
@@ -19,6 +18,7 @@ from ldp_common.rdfcontent import (
     negotiate_media,
     normalize_media_type,
 )
+from ldp_common.sparqlparse import parse_query
 from ldp_common.sparqlscan import find_dataset_clauses
 from ldp_personal_store.authentication.dependencies import get_storage_token
 from ldp_personal_store.ldp.dependencies import BackendDep
@@ -138,7 +138,7 @@ def _apply_state_scope(sparql: str, state_graph: str) -> tuple[str, bool]:
     queries, not for arbitrary state↔data joins.
     """
     try:
-        parsed = parseQuery(sparql)
+        parsed = parse_query(sparql)
     except ParseException:
         # Left for the evaluation path, which answers the same syntax error with its 400.
         return sparql, False
@@ -156,7 +156,7 @@ def _apply_state_scope(sparql: str, state_graph: str) -> tuple[str, bool]:
         if _resolve_graph_ref(prologue, span.graph) == state_graph:
             stripped = f"{stripped[: span.start]} {stripped[span.end :]}"
     try:
-        reparsed = parseQuery(stripped)
+        reparsed = parse_query(stripped)
     except ParseException as exc:
         raise HTTPException(status_code=400, detail="unsupported dataset clause") from exc
     if getattr(reparsed[1], "datasetClause", None):

@@ -4,7 +4,7 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from rdflib import URIRef
+from rdflib import Graph, URIRef
 
 from ldp_common.apidocs import (
     ADMIN_AUTH,
@@ -84,16 +84,16 @@ def _submission_or_422(body: bytes, content_type: str | None, base_uri: str) -> 
     return submission
 
 
-def _mint_view_id(slug: str | None) -> str:
-    if slug:
-        sanitized = sanitize_slug(slug)
-        if sanitized:
-            return sanitized
+# A random identifier is retried this many times before the POST gives up with 500.
+_MINT_ATTEMPTS = 5
+
+
+def _random_view_id() -> str:
     return secrets.token_urlsafe(8)
 
 
-def _store(backend: StorageBackend, view_uri: str, submission: ViewSubmission) -> Response:
-    stored = to_view_graph(
+def _stored_graph(view_uri: str, submission: ViewSubmission) -> Graph:
+    return to_view_graph(
         view_uri,
         submission.title,
         submission.description,
@@ -102,7 +102,36 @@ def _store(backend: StorageBackend, view_uri: str, submission: ViewSubmission) -
         submission.params,
         max_view_retrievals=submission.max_view_retrievals,
     )
-    backend.write_system(view_uri, stored)
+
+
+def _create(
+    backend: StorageBackend, views_ns: str, submission: ViewSubmission, slug: str | None
+) -> Response:
+    """Store *submission* under a fresh identifier and never over an existing view.
+
+    A replaced view would silently lose its delivery counter and change meaning
+    under every grant that links it, so a taken ``Slug`` is a conflict; ``PUT`` on
+    the view URI is the explicit update path.
+    """
+    sanitized = sanitize_slug(slug) if slug else ""
+    if sanitized:
+        view_uri = views_ns + sanitized
+        stored = _stored_graph(view_uri, submission)
+        if not backend.create_system(view_uri, stored):
+            raise HTTPException(
+                status_code=409,
+                detail=f"A view with id {sanitized!r} already exists; PUT {view_uri} to replace it",
+            )
+        return _response(view_uri, stored)
+    for _ in range(_MINT_ATTEMPTS):
+        view_uri = views_ns + _random_view_id()
+        stored = _stored_graph(view_uri, submission)
+        if backend.create_system(view_uri, stored):
+            return _response(view_uri, stored)
+    raise HTTPException(status_code=500, detail="Could not mint a free view identifier")
+
+
+def _response(view_uri: str, stored: Graph) -> Response:
     return Response(
         content=stored.serialize(format="turtle"),
         media_type="text/turtle",
@@ -117,16 +146,19 @@ def _store(backend: StorageBackend, view_uri: str, submission: ViewSubmission) -
     operation_id="createView",
     summary="Create a view definition",
     description=(
-        "Define a named, parameterized SPARQL CONSTRUCT view. The view id is minted from "
-        "the `Slug` header when possible, randomly otherwise; the definition is live for "
-        "consumers immediately. Consumers fetch results at `/.engine/views/{view_id}` "
-        "once a grant links the view."
+        "Define a named, parameterized SPARQL CONSTRUCT view. The view id is the "
+        "sanitized `Slug` header (lower-cased, runs of other characters mapped to `-`, "
+        "truncated to 64 characters) when one is given, random otherwise; a `Slug` that "
+        "names an existing view is refused with `409`, and `PUT` on the view URI is the "
+        "update path. The definition is live for consumers immediately. Consumers fetch "
+        "results at `/.engine/views/{view_id}` once a grant links the view."
     ),
     response_class=Response,
     responses={
         201: turtle_response("The stored definition; `Location` names it."),
         400: {"description": "The RDF body does not parse."},
         401: UNAUTHORIZED,
+        409: {"description": "The `Slug` names a view that already exists."},
         415: {"description": "`Content-Type` is not one of the four RDF media types."},
         422: _VIEW_422,
     },
@@ -141,8 +173,7 @@ def create_view(
 ) -> Response:
     views_ns = str(request.app.state.system_ns) + "views/"
     submission = _submission_or_422(body, content_type, views_ns)
-    view_uri = views_ns + _mint_view_id(slug)
-    response = _store(backend, view_uri, submission)
+    response = _create(backend, views_ns, submission, slug)
     response.status_code = 201
     return response
 
@@ -193,7 +224,9 @@ def replace_view(
         exists = True
     except ResourceNotFound:
         exists = False
-    response = _store(backend, view_uri, submission)
+    stored = _stored_graph(view_uri, submission)
+    backend.write_system(view_uri, stored)
+    response = _response(view_uri, stored)
     response.status_code = 200 if exists else 201
     return response
 

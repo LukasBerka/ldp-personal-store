@@ -19,6 +19,12 @@ class NotABinaryResource(StorageError): ...  # noqa: N818  intentional domain na
 class PrefixViolation(StorageError): ...  # noqa: N818  intentional domain name
 
 
+class PathOutsideRoot(StorageError): ...  # noqa: N818  intentional domain name
+
+
+class BinaryNameConflict(StorageError): ...  # noqa: N818  intentional domain name
+
+
 class StorageBackend(Protocol):
     """Read, write, delete, and query RDF and binary resources by URI.
 
@@ -44,6 +50,8 @@ class StorageBackend(Protocol):
         """Persist raw *data* as the binary resource at *uri*, creating or replacing it.
 
         Raises PrefixViolation if *uri* is under the reserved .system/ subtree.
+        Raises BinaryNameConflict if *uri* ends in ``.ttl``, the suffix reserved for
+        the on-disk form of RDF resources.
         """
         ...
 
@@ -92,6 +100,15 @@ class StorageBackend(Protocol):
         The server-managed counterpart to write(): it accepts .system/ URIs so the
         token layer can store its records. Never expose this to owner-supplied input;
         public writes must go through write(), which rejects the .system/ subtree.
+        """
+        ...
+
+    def create_system(self, uri: str, graph: Graph) -> bool:
+        """Persist *graph* at the server-managed *uri* only if no resource exists there yet.
+
+        The existence check and the write share one lock hold, so two concurrent
+        creations of the same identifier cannot both succeed. Returns False without
+        writing when *uri* is taken.
         """
         ...
 

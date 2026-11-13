@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8000
 
+    # Upper bound on an LDP PUT/POST request body; a larger body is refused with 413
+    # before it is buffered in full.
+    max_body_bytes: int = 32 * 1024 * 1024
+
     # Dev-only autoreload file-watcher; off by default so the canonical run command
     # is production-safe.
     reload: bool = False

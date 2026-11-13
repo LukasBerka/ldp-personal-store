@@ -1,8 +1,8 @@
 """Portable, injection-safe parameter binding for view CONSTRUCT templates."""
 
 from pyparsing.exceptions import ParseException
-from rdflib.plugins.sparql.parser import parseQuery
 
+from ldp_common.sparqlparse import parse_query
 from ldp_common.sparqlscan import scan_where_group
 from ldp_common.viewmodel import ParamDecl, ParamTypeName, param_term
 
@@ -55,7 +55,7 @@ def inject_values(template: str, bound: dict[str, str], decls: list[ParamDecl]) 
 
     rewritten = f"{template[: group_open + 1]} {block} {template[group_open + 1 :]}"
     try:
-        parseQuery(rewritten)
+        parse_query(rewritten)
     except ParseException as exc:
         raise BindingError(f"parameterized view template did not parse: {exc}") from exc
     return rewritten

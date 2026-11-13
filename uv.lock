@@ -299,6 +299,7 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "httpx" },
     { name = "pydantic-settings" },
+    { name = "pyparsing" },
     { name = "rdflib" },
 ]
 
@@ -314,6 +315,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.136.3" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "pydantic-settings", specifier = ">=2.14.1" },
+    { name = "pyparsing", specifier = ">=3.3.2" },
     { name = "rdflib", specifier = ">=7.6.0" },
 ]
 

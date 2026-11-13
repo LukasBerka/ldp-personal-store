@@ -154,6 +154,7 @@ required — the pod refuses to start without it.**
 | `LDP_SSL_KEYFILE` | unset | TLS private key for `tls_mode=required`; forwarded to uvicorn by `python -m ldp_personal_store.main`. |
 | `LDP_SSL_CERTFILE` | unset | TLS certificate for `tls_mode=required`; forwarded to uvicorn by `python -m ldp_personal_store.main`. |
 | `LDP_ADMIN_TOKEN` | **required** | The pod owner's plaintext admin credential. The pod refuses to start without it; only its SHA-256 hash is persisted and the plaintext is never logged. Choose a long random value (e.g. `openssl rand -base64 32`). |
+| `LDP_MAX_BODY_BYTES` | `33554432` (32 MiB) | Largest LDP `PUT`/`POST` body the pod accepts; a larger one is refused with `413` before it is buffered in full. |
 | `LDP_RELOAD` | `false` | Dev-only autoreload file-watcher. |
 | `LDP_CORS_ALLOW_ORIGINS` | `*` | Comma-separated browser origins allowed to read the pod cross-origin (CORS), or `*` for any. `*` is a safe default here because auth is a bearer token in the `Authorization` header, never a cookie — see below. |
 

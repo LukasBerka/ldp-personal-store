@@ -5,8 +5,8 @@ from pyparsing.exceptions import ParseException
 from rdflib import BNode, Graph, URIRef
 from rdflib import Literal as RDFLiteral
 from rdflib.namespace import RDF, XSD
-from rdflib.plugins.sparql.parser import parseQuery
 
+from ldp_common.sparqlparse import parse_query
 from ldp_common.viewmodel import ParamDecl, _value_str
 from ldp_common.vocabulary import (
     DC_description,
@@ -87,7 +87,7 @@ def validate_construct_template(template: str) -> None:
     engine's to set, never the template author's.
     """
     try:
-        parsed = parseQuery(template)
+        parsed = parse_query(template)
     except ParseException as exc:
         raise ValueError(f"Invalid SPARQL syntax: {exc}") from exc
     # parsed[1] is rdflib's dynamic CompValue; its query-type marker lives on .name.
@@ -100,7 +100,7 @@ def validate_construct_template(template: str) -> None:
 
 def check_params_against_template(template: str, decls: list[ParamDecl]) -> None:
     """Raise ValueError unless every declared parameter can be bound into *template*."""
-    if decls and "template" not in parseQuery(template)[1]:
+    if decls and "template" not in parse_query(template)[1]:
         raise ValueError(
             "A parameterized view must use the explicit CONSTRUCT { ... } WHERE { ... } "
             "form, not the CONSTRUCT WHERE { ... } shorthand"

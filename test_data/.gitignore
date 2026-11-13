@@ -1,1 +1,4 @@
 tokens.env
+# Pod state from running a pod against this directory; seed.sh recreates it over HTTP.
+.system/
+.ttl

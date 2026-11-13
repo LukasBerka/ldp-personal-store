@@ -52,6 +52,7 @@ from ldp_personal_store.ldp.containers import (
 from ldp_personal_store.ldp.content import binary_content_type
 from ldp_personal_store.ldp.dependencies import BackendDep, http_error
 from ldp_personal_store.storage.backend import (
+    BinaryNameConflict,
     NotABinaryResource,
     ResourceNotFound,
     StorageBackend,
@@ -99,6 +100,8 @@ only in responses; they are not accepted on write.</li>
 a blind update is refused with 428, a stale one with 412.</li>
 <li>A container that still holds members cannot be deleted until it is emptied
 (409).</li>
+<li>A binary resource name must not end in <code>.ttl</code>, the suffix the
+pod reserves for the on-disk form of RDF documents (409).</li>
 </ul>
 </body>
 </html>
@@ -189,8 +192,14 @@ _PUT_RESPONSES: Responses = {
     400: {"description": "The RDF body does not parse in the declared `Content-Type`."},
     401: UNAUTHORIZED,
     403: {"description": "The path lies under the reserved `.system/` prefix."},
-    409: {"description": "The body would modify the container's server-managed `ldp:contains`."},
+    409: {
+        "description": (
+            "The body would modify the container's server-managed `ldp:contains`, or a "
+            "binary's name ends in `.ttl`."
+        )
+    },
     412: {"description": "`If-Match` / `If-None-Match` precondition failed."},
+    413: {"description": "The body exceeds the configured `LDP_MAX_BODY_BYTES`."},
     428: {"description": "Updating an existing resource requires an `If-Match` precondition."},
 }
 
@@ -209,6 +218,7 @@ _POST_RESPONSES: Responses = {
     403: {"description": "The path lies under the reserved `.system/` prefix."},
     404: {"description": "No resource at this path."},
     405: {"description": "The target exists but is not a container; `Allow` lists its verbs."},
+    413: {"description": "The body exceeds the configured `LDP_MAX_BODY_BYTES`."},
 }
 
 _DELETE_RESPONSES: Responses = {
@@ -231,8 +241,24 @@ _OPTIONS_RESPONSES: Responses = {
 }
 
 
-async def raw_body(request: Request) -> bytes:
-    return await request.body()
+async def raw_body(request: Request, settings: SettingsDep) -> bytes:
+    """The request body, refused with 413 once it exceeds ``LDP_MAX_BODY_BYTES``."""
+    limit = settings.max_body_bytes
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > limit:
+        raise _too_large(limit)
+    chunks: list[bytes] = []
+    received = 0
+    async for chunk in request.stream():
+        received += len(chunk)
+        if received > limit:
+            raise _too_large(limit)
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _too_large(limit: int) -> HTTPException:
+    return HTTPException(status_code=413, detail=f"Request body exceeds {limit} bytes")
 
 
 def _head_of(response: Response) -> Response:
@@ -426,6 +452,10 @@ def _put_binary_resource(
     check_preconditions(if_match, if_none_match, current_etag, exists)
     try:
         backend.write_binary(uri, body, content_type)
+    except BinaryNameConflict as exc:
+        raise HTTPException(
+            status_code=409, detail=str(exc), headers={"Link": constrained_by_link(base_uri)}
+        ) from exc
     except StorageError as exc:
         raise http_error(exc) from exc
     if not exists:

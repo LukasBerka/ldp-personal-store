@@ -10,6 +10,7 @@ from tests.support import (
     issue_consumer_token,
     policy_id_from_record_uri,
     put_policy,
+    view_turtle,
 )
 
 _OWNED = b'<http://test.localhost/alice> <http://example.org/name> "Alice" .'
@@ -212,3 +213,30 @@ def test_rdf_resource_named_in_a_result_never_leaves_the_pod(
     for response in (delivered, proxied, direct):
         assert "do not share" not in response.text
         assert "privateNote" not in response.text
+
+
+def test_binary_named_like_an_rdf_document_is_refused(client: TestClient, admin_token: str) -> None:
+    """A binary ending in .ttl would share its file with an RDF resource and break the next
+    boot, so the pod refuses it up front and points at its published constraints."""
+    refused = client.put(
+        "/notes.ttl",
+        content=b"plain words",
+        headers={**bearer(admin_token), "Content-Type": "text/plain"},
+    )
+    assert refused.status_code == 409
+    assert "constrainedBy" in refused.headers["link"]
+
+
+def test_view_slug_never_silently_replaces_an_existing_view(
+    client: TestClient, admin_token: str
+) -> None:
+    """POST with a taken Slug conflicts; PUT on the view URI stays the explicit update path."""
+    body = {**bearer(admin_token), **TURTLE, "Slug": "schedule"}
+    first = client.post("/.system/views", content=view_turtle("one", _SLICE_TEMPLATE), headers=body)
+    assert first.status_code == 201
+    second = client.post(
+        "/.system/views", content=view_turtle("two", _SLICE_TEMPLATE), headers=body
+    )
+    assert second.status_code == 409
+    stored = client.get("/.system/views/schedule", headers=bearer(admin_token))
+    assert '"one"' in stored.text

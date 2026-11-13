@@ -2,10 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import Response
 
 from ldp_personal_store.storage.backend import (
+    BinaryNameConflict,
     NotABinaryResource,
+    PathOutsideRoot,
     PrefixViolation,
     ResourceNotFound,
     StorageBackend,
@@ -21,7 +25,23 @@ def http_error(exc: StorageError) -> HTTPException:
         return HTTPException(status_code=403)
     if isinstance(exc, NotABinaryResource):
         return HTTPException(status_code=409)
+    if isinstance(exc, BinaryNameConflict):
+        return HTTPException(status_code=409, detail=str(exc))
+    if isinstance(exc, PathOutsideRoot):
+        return HTTPException(status_code=400, detail="The path escapes the pod's storage root")
     return HTTPException(status_code=500)
+
+
+def add_storage_error_handler(app: FastAPI) -> None:
+    """Answer any storage error a route did not translate itself with its HTTP status.
+
+    Without it, an unexpected one, such as a path that escapes the storage root,
+    would surface as a 500 instead of the client error it is.
+    """
+
+    @app.exception_handler(StorageError)
+    async def storage_error(request: Request, exc: StorageError) -> Response:
+        return await http_exception_handler(request, http_error(exc))
 
 
 def get_backend(request: Request) -> StorageBackend:
