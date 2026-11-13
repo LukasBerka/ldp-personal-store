@@ -39,10 +39,11 @@ def sanitize_slug(slug: str) -> str:
 
 
 def mint_member_uri(container_uri: str, slug: str | None) -> str:
-    """Mint a unique member URI under *container_uri* (guaranteed trailing slash).
+    """Mint a candidate member URI under *container_uri* (guaranteed trailing slash).
 
     A usable *slug* contributes a sanitized human-readable prefix plus a short
-    uuid suffix for uniqueness; otherwise a bare uuid4 hex segment is used.
+    random suffix; otherwise a bare uuid4 hex segment is used. The suffix makes a
+    clash unlikely, not impossible: the caller checks the candidate is free.
     """
     if slug:
         sanitized = sanitize_slug(slug)

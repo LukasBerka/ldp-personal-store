@@ -1,6 +1,6 @@
 """The storage dependency seam."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from typing import Protocol
 
 from rdflib import Graph
@@ -62,7 +62,7 @@ class StorageBackend(Protocol):
         """
         ...
 
-    def stream_binary(self, uri: str, chunk_size: int = 65536) -> Iterator[bytes]:
+    def stream_binary(self, uri: str, chunk_size: int = 65536) -> Generator[bytes]:
         """Yield the bytes of the binary resource at *uri* in *chunk_size* chunks.
 
         Raises ResourceNotFound if no resource exists at *uri*.

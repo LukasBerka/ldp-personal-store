@@ -506,7 +506,7 @@ def _post_member(
     if container_kind(container_graph, container_uri) is None:
         raise HTTPException(status_code=405, headers={"Allow": ALLOW_RDF})
     normalized_ct = normalize_media_type(content_type, "application/octet-stream")
-    member_uri = mint_member_uri(container_uri, slug)
+    member_uri = _free_member_uri(backend, container_uri, slug)
     try:
         if normalized_ct in RDF_CONTENT_TYPES:
             member_graph = parse_rdf_body(body, normalized_ct, base_uri=member_uri)
@@ -523,6 +523,35 @@ def _post_member(
         status_code=201,
         headers={"Location": member_uri, "ETag": etag, "Link": link, "Allow": allow},
     )
+
+
+# A minted member URI carries a short random suffix, so a clash is unlikely but possible;
+# a fresh one is drawn this many times before the POST gives up with 500.
+_MINT_ATTEMPTS = 5
+
+
+def _exists(backend: StorageBackend, uri: str) -> bool:
+    try:
+        backend.read(uri)
+        return True
+    except ResourceNotFound:
+        pass
+    stream = backend.stream_binary(uri)
+    try:
+        next(stream, None)
+        return True
+    except ResourceNotFound, NotABinaryResource:
+        return False
+    finally:
+        stream.close()
+
+
+def _free_member_uri(backend: StorageBackend, container_uri: str, slug: str | None) -> str:
+    for _ in range(_MINT_ATTEMPTS):
+        candidate = mint_member_uri(container_uri, slug)
+        if not _exists(backend, candidate):
+            return candidate
+    raise HTTPException(status_code=500, detail="Could not mint a free member URI")
 
 
 def _attach_to_parent(backend: StorageBackend, base_uri: str, member_uri: str) -> None:

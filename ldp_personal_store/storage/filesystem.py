@@ -3,7 +3,7 @@
 import os
 import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from pathlib import Path
 
 from rdflib import Dataset, Graph, Literal, URIRef
@@ -243,7 +243,7 @@ class FilesystemBackend:
             self.write_system(uri, graph)
             return True
 
-    def stream_binary(self, uri: str, chunk_size: int = 65536) -> Iterator[bytes]:
+    def stream_binary(self, uri: str, chunk_size: int = 65536) -> Generator[bytes]:
         bin_path = _guard_within_root(
             _uri_to_bin_path(uri, self._storage_root, self._base_uri), self._storage_root, uri
         )
