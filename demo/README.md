@@ -92,7 +92,7 @@ The consumer's side of every scenario can also be driven from the bundled
 [test console](../testing_client/README.md) — a dependency-free static page:
 
 ```sh
-cd testing_client && python3 -m http.server 5500   # → http://localhost:5500
+cd testing_client && python3 -m http.server 5500   # → http://localhost:5500 (Windows: python)
 ```
 
 Switch the role toggle to **Consumer**, paste a token from

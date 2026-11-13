@@ -177,8 +177,9 @@ export RECORD=<the last path segment of location>
 ## 5. Owner: attach a policy
 
 The record's `pod:policyRef` names a policy resource; writing it bounds the
-grant — here: dead on August 1, at most 100 deliveries, at least 5 seconds
-between them:
+grant — here: dead at the start of 2030, at most 100 deliveries, at least 5
+seconds between them. Choose an expiry in the future: once it has passed, every
+fetch is refused with `403 policy: expired`.
 
 ```sh
 curl -X PUT "http://localhost:8000/.system/tokens/policies/$RECORD" \
@@ -186,7 +187,7 @@ curl -X PUT "http://localhost:8000/.system/tokens/policies/$RECORD" \
   --data '
 @prefix pod: <https://lukasberka.github.io/ldp-personal-store/vocab#> .
 <> a pod:Policy ;
-   pod:expiresAt     "2026-08-01T00:00:00Z" ;
+   pod:expiresAt     "2030-01-01T00:00:00Z" ;
    pod:maxRetrievals 100 ;
    pod:minInterval   5 .'
 ```

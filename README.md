@@ -94,6 +94,13 @@ state persists in the named volume `pod-data` mounted at `/data`. `LDP_ADMIN_TOK
 be provided through the compose environment (host environment or an `.env` file); the
 container refuses to start without it and never writes the plaintext to the log.
 
+> **Set `LDP_BASE_URI` before writing any data to a public pod.** Resource and record URIs
+> are minted absolute under `LDP_BASE_URI` and persisted in the stored Turtle, and the pod
+> never re-bases them. The compose file defaults it to `http://localhost:8000/`; behind a
+> public proxy, start the pod as
+> `LDP_BASE_URI=https://pod.example.org/ LDP_ADMIN_TOKEN=<secret> docker compose up --build`
+> from the very first run, or every link it hands out names `localhost`.
+
 ### Split deployment
 
 The compose file also defines a **`split` profile** that runs the view engine and the
@@ -103,11 +110,16 @@ would use to place the engine in front of a third-party store:
 
 ```sh
 LDP_ADMIN_TOKEN=<secret> LDP_ENGINE_TOKEN=<secret> \
-  docker compose --profile split up --build
+  docker compose --profile split up --build proxy
 ```
 
+Naming the `proxy` service starts it together with the storage and engine containers it
+depends on; without it, Compose would also start the bundled `pod` service, which has no
+profile and would claim port 8000 before the proxy.
+
 Here `LDP_ENGINE_TOKEN` is the credential the engine presents to storage; the compose file
-seeds it on both containers, so it must be provided. The proxy publishes one canonical base
+seeds it on both containers, so it must be provided for this profile (the engine container
+refuses to start without it; the default profile above does not need it). The proxy publishes one canonical base
 (`LDP_BASE_URI`) and routes the consumer surface (`/.engine/*`) to the engine and everything
 else to storage, so the record URIs storage mints and the proxy URLs the engine emits share
 one base. See the comments in `docker-compose.yml` and the "Split-deployment settings" table
@@ -142,14 +154,15 @@ drives it over the same standard HTTP surface and is excluded from the packaged 
 
 Every setting except the admin token has a working default and is read from an
 `LDP_`-prefixed environment variable (or a `.env` file). **Only `LDP_ADMIN_TOKEN` is
-required — the pod refuses to start without it.**
+required — the pod refuses to start without it.** A variable set to the empty string
+counts as unset.
 
 | Env var | Default | Purpose |
 | --- | --- | --- |
-| `LDP_BASE_URI` | `http://localhost:8000/` | Root all pod resource URIs and the `.system`/`.engine` namespaces derive from; normalized to end with `/`. |
+| `LDP_BASE_URI` | `http://localhost:8000/` | Root all pod resource URIs and the `.system`/`.engine` namespaces derive from; normalized to end with `/`. URIs are minted absolute and persisted, so a public pod must set its public origin here **before** any data is written. |
 | `LDP_STORAGE_ROOT` | `./data` | Filesystem root for pod data (CWD-relative, created on first write). Runtime pod state lives here and is gitignored. |
 | `LDP_HOST` | `127.0.0.1` | Bind interface; also drives the TLS precondition below. |
-| `LDP_PORT` | `8000` | Bind port. |
+| `LDP_PORT` | `8000` | Bind port. The engine role (`python -m ldp_view_engine.app`) defaults to `8001` instead, so it never collides with a storage server on the same host. |
 | `LDP_TLS_MODE` | `off` | `off` \| `required` \| `terminated` (see below). |
 | `LDP_SSL_KEYFILE` | unset | TLS private key for `tls_mode=required`; forwarded to uvicorn by `python -m ldp_personal_store.main`. |
 | `LDP_SSL_CERTFILE` | unset | TLS certificate for `tls_mode=required`; forwarded to uvicorn by `python -m ldp_personal_store.main`. |
@@ -174,7 +187,8 @@ profile that does this); the bundled single-process pod leaves them all at their
 | `LDP_DATA_SOURCE_TOKEN` | `LDP_ENGINE_TOKEN` | Credential the engine presents to the data source. Unset, it reuses the engine token (co-located: same credential as the state store). |
 | `LDP_DATA_SOURCE_AUTH` | `bearer` | Auth scheme the engine uses against the data source: `bearer` \| `basic` (`LDP_DATA_SOURCE_TOKEN` as `user:password`) \| `none`. |
 
-**TLS precondition.** For any non-loopback `host`, `tls_mode` must be `required`
+**TLS precondition.** For any non-loopback `host` (loopback means exactly `127.0.0.1`,
+`::1`, or `localhost`; `0.0.0.0` is not loopback), `tls_mode` must be `required`
 (uvicorn-native TLS) or `terminated` (TLS ended at a trusted reverse proxy upstream),
 otherwise boot is refused rather than serving plaintext on a public interface. With
 `tls_mode=required`, the `python -m ldp_personal_store.main` path hands `LDP_SSL_KEYFILE` /

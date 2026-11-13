@@ -21,11 +21,11 @@ valid until deleted via `DELETE /.system/tokens/<record-id>`).
 
 | UC | Scenario | Data | View(s) | Token | Policy |
 |----|----------|------|---------|-------|--------|
-| UC1 | Calendar summary for a colleague | 8 events in `/calendar/work/` and `/calendar/personal/`, each with private `cal:privateNote` + `cal:attendee` | `schedule` (ch7 example, verbatim), `schedule-window` (adds `from`/`to`) | `COLLEAGUE_TOKEN` (unlocks both — FR4) | expires 2026-08-01, max 100 retrievals, 5 s interval |
+| UC1 | Calendar summary for a colleague | 8 events in `/calendar/work/` and `/calendar/personal/`, each with private `cal:privateNote` + `cal:attendee` | `schedule` (ch7 example, verbatim), `schedule-window` (adds `from`/`to`) | `COLLEAGUE_TOKEN` (unlocks both — FR4) | expires 2030-01-01, max 100 retrievals, 5 s interval |
 | UC2 | Album for a family member | 3 PNG binaries + metadata resources (with private GPS coords) in `/photos/summer-2026/` | `album` (param `album`) | `FAMILY_TOKEN` | none (trusted) |
-| UC3 | Course folder for a classmate | 5 notes under `/notes/linear-algebra/` and `/notes/algorithms/` | `lecture-notes` (param `lecture`) | `CLASSMATE_TOKEN` | expires 2026-09-30 |
+| UC3 | Course folder for a classmate | 5 notes under `/notes/linear-algebra/` and `/notes/algorithms/` | `lecture-notes` (param `lecture`) | `CLASSMATE_TOKEN` | expires 2030-01-01 |
 | UC4 | Household shopping list | `/shopping/list` with 6 items; `list-week2.ttl` is the next week's state | `shopping-list` (no params) | `HOUSEHOLD_TOKEN` (shared by both partners) | none (long-lived, per ch4) |
-| UC5 | Curated reading list for a review period | 5 bibliography entries in `/reading-list/`, 4 tagged `pods-review-2026`, all with private ratings/notes | `reading-list` (param `tag`, per-view ceiling 500) | `REVIEW_GROUP_TOKEN` | window 2026-07-05 .. 2026-08-15, max 200, 5 s interval |
+| UC5 | Curated reading list for a review period | 5 bibliography entries in `/reading-list/`, 4 tagged `pods-review-2026`, all with private ratings/notes | `reading-list` (param `tag`, per-view ceiling 500) | `REVIEW_GROUP_TOKEN` | window 2026-07-05 .. 2030-01-01, max 200, 5 s interval |
 | UC6 | Discovering available shares | — | `GET /.engine/discovery` with any consumer token | | |
 | UC7 | Monitoring access | seed.sh performs 7 demo fetches so the log is non-empty | `GET /.engine/stats` with the admin token; raw log under `/.system/access-log/` | | |
 
@@ -63,7 +63,7 @@ penne appear — same token, no reconfiguration.
 **UC5** — `reading-list` with `tag=pods-review-2026` returns 4 entries
 (Berners-Lee 2001, Sambra 2016, Speicher 2015, Verborgh 2016) with
 title/creator/year/venue only — no `bib:rating`, no `bib:privateNote`, and no
-*Clean Code* (untagged). Outside the 2026-07-05..2026-08-15 window, or after
+*Clean Code* (untagged). Outside the 2026-07-05..2030-01-01 window, or after
 200 retrievals, the same request answers 403 with the violated constraint named.
 
 **UC6** — `/.engine/discovery` with `COLLEAGUE_TOKEN` lists exactly `schedule`

@@ -18,8 +18,8 @@ ADMIN=devtoken ./test_data/seed.sh                                  # terminal 2
 
 The seed created five notes across two course containers, a `lecture-notes`
 view taking the course container as its `lecture` parameter, and
-`CLASSMATE_TOKEN`, whose policy simply expires with the semester
-(`pod:expiresAt` 2026-09-30).
+`CLASSMATE_TOKEN`, whose policy simply expires at a fixed instant
+(`pod:expiresAt` 2030-01-01).
 
 ## Owner: the hierarchy is plain LDP
 

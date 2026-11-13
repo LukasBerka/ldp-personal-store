@@ -107,8 +107,16 @@ app.include_router(engine_router)
 app.include_router(discovery_router)
 
 
+# The storage role listens on 8000 by default; the engine takes the next port so the
+# two roles can run side by side on one host without setting LDP_PORT.
+_DEFAULT_ENGINE_PORT = 8001
+
+
 def run() -> None:
-    run_uvicorn("ldp_view_engine.app:app", get_settings())
+    settings = get_settings()
+    if "port" not in settings.model_fields_set:
+        settings = settings.model_copy(update={"port": _DEFAULT_ENGINE_PORT})
+    run_uvicorn("ldp_view_engine.app:app", settings)
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ ADMIN=devtoken ./test_data/seed.sh                                  # terminal 2
 The seed created five bibliography entries — four tagged `pods-review-2026`,
 each carrying a private rating and note — a `reading-list` view parameterized
 by curation tag with a per-view ceiling of 500 deliveries, and
-`REVIEW_GROUP_TOKEN` bounded by: valid 2026-07-05 through 2026-08-15, at most
+`REVIEW_GROUP_TOKEN` bounded by: valid 2026-07-05 through 2030-01-01, at most
 200 retrievals, at least 5 seconds apart.
 
 ## Consumer: the curated list
@@ -44,7 +44,7 @@ the view's `WHERE` clause doing its job.
 ## Owner: end the review period early
 
 Policies are plain resources; a `PUT` replaces one, and enforcement follows
-immediately. Close the window as of July 10 — before "today", July 16:
+immediately. Close the window as of July 10, 2026, an instant already past:
 
 ```sh
 curl -X PUT "http://localhost:8000/.system/tokens/policies/$REVIEW_GROUP_RECORD" \

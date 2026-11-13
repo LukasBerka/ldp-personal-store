@@ -170,7 +170,7 @@ def issue_grant(
             "`pod:policyRef`.",
             POD_TTL_PREFIX + "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n"
             "[] a pod:Policy ;\n"
-            '    pod:expiresAt "2026-12-31T23:59:59Z"^^xsd:dateTime ;\n'
+            '    pod:expiresAt "2030-01-01T00:00:00Z"^^xsd:dateTime ;\n'
             '    pod:maxRetrievals "20"^^xsd:integer ;\n'
             '    pod:minInterval "60"^^xsd:integer .',
         ),

@@ -6,7 +6,11 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     environment:
-      LDP_BASE_URI: "http://localhost:8000/"
+      # Resource URIs are minted absolute under this base and persisted in the stored
+      # Turtle. Behind a public TLS-terminating proxy, set it to the public origin
+      # (e.g. LDP_BASE_URI=https://pod.example.org/) BEFORE writing any data: records
+      # written under the localhost default are not re-based later.
+      LDP_BASE_URI: ${LDP_BASE_URI:-http://localhost:8000/}
       LDP_ADMIN_TOKEN: ${LDP_ADMIN_TOKEN:?set LDP_ADMIN_TOKEN before starting the pod}
     volumes:
       - pod-data:/data
@@ -21,13 +25,15 @@ services:
       start_period: 5s
     restart: unless-stopped
 
-  # Split deployment (docker compose --profile split up --build): the view engine and the
+  # Split deployment (docker compose --profile split up --build proxy): the view engine and the
   # storage server run as separate processes, talking only over the standard LDP + SPARQL
   # 1.1 contract. A reverse proxy publishes one canonical base (LDP_BASE_URI) and routes
   # the consumer surface (/.engine/*) to the engine and everything else to storage — so the
   # record URIs the storage server mints and the proxy URLs the engine emits share one base.
+  # Name the proxy service: a bare `up` would also start the bundled "pod" service above,
+  # which has no profile and would take port 8000 from the proxy.
   #   LDP_ADMIN_TOKEN=<secret> LDP_ENGINE_TOKEN=<secret> \
-  #     docker compose --profile split up --build
+  #     docker compose --profile split up --build proxy
   proxy:
     image: caddy:2-alpine
     profiles: [split]
@@ -49,10 +55,13 @@ services:
     environment:
       # The canonical public base is the proxy's; the storage server mints its records
       # under it even though it listens internally as service "storage".
-      LDP_BASE_URI: "http://localhost:8000/"
+      LDP_BASE_URI: ${LDP_BASE_URI:-http://localhost:8000/}
       LDP_ADMIN_TOKEN: ${LDP_ADMIN_TOKEN:?set LDP_ADMIN_TOKEN before starting the split}
       # Seed the engine's storage credential so the separately-deployed engine can auth.
-      LDP_ENGINE_TOKEN: ${LDP_ENGINE_TOKEN:?set LDP_ENGINE_TOKEN so the engine can authenticate}
+      # ":-" rather than ":?" because Compose interpolates every service, including
+      # inactive profiles: a required variable here would break the default
+      # `docker compose up`. The engine itself refuses to boot without the token.
+      LDP_ENGINE_TOKEN: ${LDP_ENGINE_TOKEN:-}
     volumes:
       - storage-data:/data
     healthcheck:
@@ -71,12 +80,12 @@ services:
     profiles: [split]
     command: ["python", "-m", "ldp_view_engine.app"]
     environment:
-      LDP_BASE_URI: "http://localhost:8000/"
+      LDP_BASE_URI: ${LDP_BASE_URI:-http://localhost:8000/}
       LDP_PORT: "8001"
       # Reach the storage server (state store + co-located data source) over the network,
       # exactly as it would an arbitrary third-party LDP + SPARQL store.
       LDP_STATE_STORAGE_URL: "http://storage:8000/"
-      LDP_ENGINE_TOKEN: ${LDP_ENGINE_TOKEN:?set LDP_ENGINE_TOKEN so the engine can authenticate}
+      LDP_ENGINE_TOKEN: ${LDP_ENGINE_TOKEN:-}
     depends_on:
       storage:
         condition: service_healthy

@@ -1,4 +1,4 @@
-# UC3 classmate grant: valid until the end of the semester, otherwise
-# unconstrained.
+# UC3 classmate grant: valid until a fixed end date, otherwise unconstrained.
+# The instant must lie in the future, or the grant is expired from the start.
 <> a <https://lukasberka.github.io/ldp-personal-store/vocab#Policy> ;
-  <https://lukasberka.github.io/ldp-personal-store/vocab#expiresAt> "2026-09-30T23:59:59Z" .
+  <https://lukasberka.github.io/ldp-personal-store/vocab#expiresAt> "2030-01-01T00:00:00Z" .

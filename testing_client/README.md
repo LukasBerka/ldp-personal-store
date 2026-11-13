@@ -21,7 +21,7 @@ No build, no dependencies, no server needed. Either:
 xdg-open index.html          # or double-click it / open in any browser
 
 # ...or serve it (identical result)
-python3 -m http.server 5500  # then visit http://localhost:5500
+python3 -m http.server 5500  # then visit http://localhost:5500 (on Windows: python)
 ```
 
 Then, at the top of the page:

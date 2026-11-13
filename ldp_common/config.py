@@ -14,9 +14,14 @@ class Settings(BaseSettings):
         env_prefix="LDP_",
         env_file=".env",
         env_file_encoding="utf-8",
+        # A variable set to the empty string counts as unset. Compose passes an unset
+        # host variable through as "", and an empty token must never become a credential.
+        env_ignore_empty=True,
     )
 
-    # All LDP resource URIs are relative to this; must end with "/"
+    # All LDP resource URIs are relative to this; must end with "/". Stored RDF embeds
+    # absolute URIs minted under it, so a public pod must set its public origin here
+    # before any data is written; changing it later does not re-base existing records.
     base_uri: str = "http://localhost:8000/"
 
     # Filesystem root for pod data; created on first write
