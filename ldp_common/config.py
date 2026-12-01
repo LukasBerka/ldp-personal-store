@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # before it is buffered in full.
     max_body_bytes: int = 32 * 1024 * 1024
 
+    # Read by CorsSettings, which the apps load at import time; declared here too so a
+    # .env carrying it passes this model's forbid-unknown-keys check.
+    cors_allow_origins: str = "*"
+
     # Dev-only autoreload file-watcher; off by default so the canonical run command
     # is production-safe.
     reload: bool = False
