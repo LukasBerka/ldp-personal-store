@@ -144,6 +144,13 @@ def _response(view_uri: str, stored: Graph) -> Response:
 
 
 @router.post(
+    "/",
+    status_code=201,
+    dependencies=[Depends(get_admin_token)],
+    response_class=Response,
+    include_in_schema=False,
+)
+@router.post(
     "",
     status_code=201,
     dependencies=[Depends(get_admin_token)],

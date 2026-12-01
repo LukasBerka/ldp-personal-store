@@ -15,7 +15,7 @@ from ldp_common.apidocs import (
 )
 from ldp_common.config import Settings, SettingsDep
 from ldp_common.datetime import parse_xsd_datetime
-from ldp_common.rdfcontent import etag_for_graph, link_header, parse_rdf_body
+from ldp_common.rdfcontent import SUPPORTED, etag_for_graph, link_header, parse_rdf_body
 from ldp_common.vocabulary import (
     POD_SPARQL_PREFIX,
     POD_TTL_PREFIX,
@@ -55,6 +55,10 @@ _CONTAINER_MEMBER_QUERIES: dict[str, str] = {
 }
 
 _CONTAINER_LINK = link_header([LDP_Resource, LDP_RDFSource, LDP_Container, LDP_BasicContainer])
+# The listings whose container URI also takes a POST that creates a member record; the
+# others are written only by PUT on a chosen id or by the engine.
+_POSTABLE_CONTAINERS = frozenset({"views", "tokens"})
+_ACCEPT_POST_RDF = ", ".join(media_type for media_type, _ in SUPPORTED)
 
 _POLICY_CONSTRAINTS: tuple[tuple[URIRef, URIRef], ...] = (
     (POD_expiresAt, XSD.dateTime),
@@ -73,6 +77,7 @@ def _validate_constraint(value: str, datatype: URIRef) -> None:
         parse_xsd_datetime(value)
 
 
+@router.post("/tokens/", status_code=201, response_class=Response, include_in_schema=False)
 @router.post(
     "/tokens",
     status_code=201,
@@ -256,10 +261,14 @@ def _synthesize_container(key: str, backend: StorageBackend, settings: Settings)
     for member in sorted(members):
         graph.add((subject, LDP_contains, URIRef(member)))
 
+    headers = {"Link": _CONTAINER_LINK, "Allow": "GET, HEAD, OPTIONS"}
+    if key in _POSTABLE_CONTAINERS:
+        headers["Allow"] = "GET, HEAD, POST, OPTIONS"
+        headers["Accept-Post"] = _ACCEPT_POST_RDF
     return Response(
         content=graph.serialize(format="turtle"),
         media_type="text/turtle",
-        headers={"Link": _CONTAINER_LINK, "Allow": "GET, HEAD, OPTIONS"},
+        headers=headers,
     )
 
 

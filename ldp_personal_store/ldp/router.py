@@ -75,6 +75,21 @@ def _binary_link(uri: str) -> str:
     return f'{_BINARY_LINK}, <{uri}.meta>; rel="describedby"; anchor="{uri}"'
 
 
+def _rdf_interaction_headers(kind: str | None) -> dict[str, str]:
+    """``Link``/``Allow`` (plus ``Accept-Post`` for a container) of an LDP-RS of *kind*.
+
+    Shared by GET, PUT and POST so the response that creates a container advertises
+    the same interaction model as every later read of it.
+    """
+    if kind is None:
+        return {"Link": _RDF_LINK, "Allow": ALLOW_RDF}
+    return {
+        "Link": link_header(container_link_types(kind)),
+        "Allow": ALLOW_CONTAINER,
+        "Accept-Post": ACCEPT_POST,
+    }
+
+
 # LDP 4.2.1 requires a server to publish the constraints it enforces on writes and
 # to point at that description with an ldp:constrainedBy Link header on every write
 # it refuses for violating one. The pod serves that description at a stable,
@@ -332,16 +347,13 @@ def _get_rdf_resource(
     if if_none_match is not None and if_none_match in (etag, "*"):
         return Response(status_code=304, headers={"ETag": etag})
     kind = container_kind(graph, uri)
-    headers = {"ETag": etag}
+    headers = {"ETag": etag, **_rdf_interaction_headers(kind)}
     if kind is None:
         # A plain LDP-RS round-trips verbatim; its LDP types travel in the Link header.
         body_graph = graph
-        headers["Link"], headers["Allow"] = _RDF_LINK, ALLOW_RDF
     else:
         include_containment, include_membership, prefer_applied = container_prefer(prefer)
         body_graph = _container_representation(graph, uri, include_containment, include_membership)
-        headers["Link"] = link_header(container_link_types(kind))
-        headers["Allow"], headers["Accept-Post"] = ALLOW_CONTAINER, ACCEPT_POST
         if prefer_applied:
             headers["Preference-Applied"] = "return=representation"
     return Response(
@@ -427,8 +439,7 @@ def _put_rdf_resource(
         headers={
             "ETag": etag_for_graph(graph),
             "Location": uri,
-            "Link": _RDF_LINK,
-            "Allow": ALLOW_RDF,
+            **_rdf_interaction_headers(container_kind(graph, uri)),
         },
     )
 
@@ -511,17 +522,19 @@ def _post_member(
         if normalized_ct in RDF_CONTENT_TYPES:
             member_graph = parse_rdf_body(body, normalized_ct, base_uri=member_uri)
             backend.write(member_uri, member_graph)
-            etag, link, allow = etag_for_graph(member_graph), _RDF_LINK, ALLOW_RDF
+            etag = etag_for_graph(member_graph)
+            interaction = _rdf_interaction_headers(container_kind(member_graph, member_uri))
         else:
             backend.write_binary(member_uri, body, normalized_ct)
-            etag, link, allow = etag_for_binary(body), _binary_link(member_uri), ALLOW_BINARY
+            etag = etag_for_binary(body)
+            interaction = {"Link": _binary_link(member_uri), "Allow": ALLOW_BINARY}
         container_graph.add((URIRef(container_uri), LDP_contains, URIRef(member_uri)))
         backend.write(container_uri, container_graph)
     except StorageError as exc:
         raise http_error(exc) from exc
     return Response(
         status_code=201,
-        headers={"Location": member_uri, "ETag": etag, "Link": link, "Allow": allow},
+        headers={"Location": member_uri, "ETag": etag, **interaction},
     )
 
 
