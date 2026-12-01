@@ -41,7 +41,6 @@ their titles, descriptions, and declared parameters. Fetch one:
 ```sh
 curl -G http://localhost:8000/.engine/views/schedule-window \
   -H "Authorization: Bearer $COLLEAGUE_TOKEN" \
-  --data-urlencode "calendar=http://localhost:8000/calendar/work/" \
   --data-urlencode "from=2026-07-05" --data-urlencode "to=2026-07-19"
 ```
 
@@ -67,8 +66,8 @@ the actual responses you should see.
 | Page | Scenario | What it demonstrates |
 |---|---|---|
 | [uc1-calendar.md](uc1-calendar.md) | **Build the calendar share by hand** — the full owner → consumer flow, step by step | Creating containers and resources, authoring a parameterized view, issuing a grant, attaching a policy, consuming, denial, revocation |
-| [uc2-photos.md](uc2-photos.md) | Photo album for a family member | Binary resources behind gated links: the consumer streams real PNGs without ever touching the storage surface; private GPS metadata withheld |
-| [uc3-notes.md](uc3-notes.md) | Lecture notes for a classmate | Hierarchical organization as plain LDP containers, a share scoped to one branch of the tree, and what a consumer-supplied parameter does and does not decide |
+| [uc2-photos.md](uc2-photos.md) | Photo album for a family member | Binary resources behind gated links: the consumer streams real JPEG photos without ever touching the storage surface; private GPS metadata withheld |
+| [uc3-notes.md](uc3-notes.md) | Lecture notes for a classmate | Hierarchical organization as plain LDP containers, a share of the whole tree, and an optional parameter that narrows it to one branch |
 | [uc4-shopping.md](uc4-shopping.md) | Household shopping list | A long-lived share of frequently changing data: the owner edits, the partner re-fetches, nothing to reconfigure — plus a single-use grant hitting its ceiling |
 | [uc5-reading-list.md](uc5-reading-list.md) | Reading list for a review period | Time-boxed access: validity window, retrieval budget, rate limit, and the owner tightening a policy live |
 

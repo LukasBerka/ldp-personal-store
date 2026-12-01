@@ -1,9 +1,10 @@
 # UC3 — Lecture notes shared with a classmate
 
-A student keeps notes organized by course and topic and occasionally shares a
-course folder with a classmate. This scenario is about **hierarchy**: the data
-plane is a tree of LDP containers, and the share is scoped to one branch of it
-— while the tree itself stays invisible to the consumer.
+A student keeps notes organized by course and topic and shares them with a
+classmate. This scenario is about **hierarchy**: the data plane is a tree of
+LDP containers, and the share covers the course folders, which the classmate
+can narrow to one branch — while the tree itself stays invisible to the
+consumer.
 
 ## Setup
 
@@ -17,7 +18,8 @@ ADMIN=devtoken ./test_data/seed.sh                                  # terminal 2
 ```
 
 The seed created five notes across two course containers, a `lecture-notes`
-view taking the course container as its `lecture` parameter, and
+view with an optional `lecture` parameter that narrows it to one course
+container, and
 `CLASSMATE_TOKEN`, whose policy simply expires at a fixed instant
 (`pod:expiresAt` 2030-01-01).
 
@@ -36,15 +38,14 @@ curl http://localhost:8000/notes/ -H "Authorization: Bearer $ADMIN"
         <http://localhost:8000/notes/linear-algebra/> .
 ```
 
-## Consumer: one course folder
+## Consumer: browse, then narrow
 
-The classmate names the course they were told about and gets its notes in
-full — title, topic, date, text:
+Without parameters the view returns every note in full — title, topic, date,
+text — and the course container each belongs to:
 
 ```sh
-curl -G http://localhost:8000/.engine/views/lecture-notes \
-  -H "Authorization: Bearer $CLASSMATE_TOKEN" \
-  --data-urlencode "lecture=http://localhost:8000/notes/linear-algebra/"
+curl http://localhost:8000/.engine/views/lecture-notes \
+  -H "Authorization: Bearer $CLASSMATE_TOKEN"
 ```
 
 ```turtle
@@ -52,14 +53,25 @@ curl -G http://localhost:8000/.engine/views/lecture-notes \
     dct:title "Eigenvalues and diagonalization" ;
     note:topic "spectral-theory" ;
     dct:created "2026-04-21" ;
+    note:course <http://localhost:8000/notes/linear-algebra/> ;
     note:text "An eigenvector of A is a nonzero v with Av = lv. ..." .
 
-# ...and the course's two other notes; nothing from /notes/algorithms/.
+# ...and the four other notes, from both courses.
+```
+
+The `note:course` values are exactly what the optional `lecture` parameter
+takes. Passing one narrows the result to that course:
+
+```sh
+curl -G http://localhost:8000/.engine/views/lecture-notes \
+  -H "Authorization: Bearer $CLASSMATE_TOKEN" \
+  --data-urlencode "lecture=http://localhost:8000/notes/linear-algebra/"
 ```
 
 The three linear-algebra notes arrive; the algorithms notes do not — the
-`WHERE` clause matches only notes whose `note:course` is the requested
-container.
+parameter binds `?lecture`, so the `WHERE` clause matches only notes whose
+`note:course` is the requested container. The grant's policy allows one
+delivery every 5 seconds, so wait that long between the two requests.
 
 ## What the scope means — and what it does not
 
@@ -78,20 +90,14 @@ curl -sS -o /dev/null -w "HTTP %{http_code}\n" \
 
 The only reachable form of a note is the gated URL the view's result carries.
 
-**The parameter chooses the folder — by design, any folder.** Try it:
-
-```sh
-curl -G http://localhost:8000/.engine/views/lecture-notes \
-  -H "Authorization: Bearer $CLASSMATE_TOKEN" \
-  --data-urlencode "lecture=http://localhost:8000/notes/algorithms/"
-```
-
-The two algorithms notes come back. This seeded view deliberately shares the
-whole notes collection *one course at a time*: a consumer-supplied parameter
-is part of the owner's sharing decision, and here the decision was "any of my
-courses, on request". An owner who wants to pin the share to a single course
-authors the view with the folder inlined in the `CONSTRUCT` template and no
-parameter at all — the template, not the parameter, is the boundary of what a
-grant can ever reach. The [UC1 walkthrough](uc1-calendar.md) shows exactly
-that authoring step, and the [UC5 page](uc5-reading-list.md) shows the
-complementary bound, a fixed curation tag baked into the data.
+**The parameter narrows; the template decides.** This seeded view
+deliberately shares the whole notes collection: the owner's decision was "all
+of my courses", and `lecture` is declared `pod:optional true` because leaving
+it out yields exactly that already-shared whole. A parameter whose omission
+would *widen* the share past what the owner meant must stay required, or not
+be a parameter at all. An owner who wants to pin the share to a single course
+authors the view with the folder inlined in the `CONSTRUCT` template — the
+template, not the parameter, is the boundary of what a grant can ever reach.
+The [UC1 walkthrough](uc1-calendar.md) shows exactly that authoring step with
+the work calendar, and the [UC5 page](uc5-reading-list.md) the same with a
+fixed curation tag.

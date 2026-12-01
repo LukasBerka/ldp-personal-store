@@ -62,8 +62,8 @@ built for, as copy-paste walkthroughs of its use case scenarios with the
 expected responses shown: build a **calendar share by hand** — insert events,
 author a SPARQL
 `CONSTRUCT` view, issue a policy-bounded grant, consume it, revoke it — then a
-**photo album** streaming real PNGs through gated links, a **lecture-notes
-hierarchy** shared one course folder at a time, a **shopping list** that stays
+**photo album** streaming real photos through gated links, a **lecture-notes
+hierarchy** shared whole and narrowed to one course folder on request, a **shopping list** that stays
 shared while its data churns, and a **reading list** whose review window the
 owner closes live. One script seeds all the data, views, grants, and policies:
 

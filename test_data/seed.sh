@@ -115,7 +115,7 @@ put_view "schedule-window" "$DIR/uc1-calendar/view-schedule-window.ttl"
 put_container "photos/"
 put_container "photos/summer-2026/"
 for name in beach sunset city; do
-  put_binary "photos/summer-2026/$name.png" "$DIR/uc2-photos/$name.png" "image/png"
+  put_binary "photos/summer-2026/$name.jpg" "$DIR/uc2-photos/$name.jpg" "image/jpeg"
   put_rdf "photos/summer-2026/$name-meta" "$DIR/uc2-photos/$name-meta.ttl"
 done
 put_view "album" "$DIR/uc2-photos/view-album.ttl"

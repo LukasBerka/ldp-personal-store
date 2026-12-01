@@ -103,8 +103,8 @@ curl http://localhost:8000/calendar/work/ -H "Authorization: Bearer $ADMIN"
 
 ## 3. Owner: author the view
 
-A view is a named SPARQL `CONSTRUCT` template with declared, typed parameters.
-This is the entire sharing decision, in one file
+A view is a named SPARQL `CONSTRUCT` template, optionally with declared, typed
+parameters. This is the entire sharing decision, in one file
 (`test_data/uc1-calendar/view-schedule-window.ttl`):
 
 ```turtle
@@ -115,17 +115,19 @@ This is the entire sharing decision, in one file
      PREFIX cal: <http://example.org/cal#>
      CONSTRUCT { ?e dct:title ?t ; cal:date ?d }
      WHERE     { ?e dct:title ?t ; cal:date ?d ;
-                    cal:calendar ?calendar .
+                    cal:calendar <http://localhost:8000/calendar/work/> .
                  FILTER(STR(?d) >= STR(?from) && STR(?d) <= STR(?to)) }
    """ ;
    pod:contentTypeHint "text/turtle" ;
-   pod:parameter [ pod:paramName "calendar" ; pod:paramType "iri" ] ,
-                 [ pod:paramName "from"     ; pod:paramType "str" ] ,
-                 [ pod:paramName "to"       ; pod:paramType "str" ] .
+   pod:parameter [ pod:paramName "from" ; pod:paramType "str" ] ,
+                 [ pod:paramName "to"   ; pod:paramType "str" ] .
 ```
 
 The `CONSTRUCT` head names what leaves the pod — titles and dates, nothing
-else. Install it, and its unwindowed sibling, under the ids consumers will use:
+else. The work calendar is written into the template rather than taken as a
+parameter, so the grant reaches that calendar and no other, and the colleague
+needs nothing but the token to read it; the `from`/`to` parameters only narrow
+the result to a date window. Install it, and its unwindowed sibling, under the ids consumers will use:
 
 ```sh
 curl -X PUT http://localhost:8000/.system/views/schedule-window \
@@ -210,7 +212,6 @@ nothing about the owner's data or query internals. Fetch the "next two weeks":
 ```sh
 curl -G http://localhost:8000/.engine/views/schedule-window \
   -H "Authorization: Bearer $TOKEN" \
-  --data-urlencode "calendar=http://localhost:8000/calendar/work/" \
   --data-urlencode "from=2026-07-05" --data-urlencode "to=2026-07-19"
 ```
 
@@ -242,7 +243,6 @@ interval has not elapsed:
 ```sh
 curl -sS -w "\nHTTP %{http_code}\n" -G http://localhost:8000/.engine/views/schedule-window \
   -H "Authorization: Bearer $TOKEN" \
-  --data-urlencode "calendar=http://localhost:8000/calendar/work/" \
   --data-urlencode "from=2026-07-05" --data-urlencode "to=2026-07-19"
 ```
 
@@ -261,9 +261,10 @@ curl -sS -o /dev/null -w "HTTP %{http_code}\n" \
 ```
 
 **Parameters are validated.** A value that does not match its declared type is
-refused with `422` and a message naming the parameter; an omitted parameter
-simply leaves its query variable unbound, so the result is not narrowed on
-that axis.
+refused with `422` and a message naming the parameter, and so is a request that
+omits a required one — every parameter is required unless the view declares it
+`pod:optional true`. Here both are required: left unbound, `?from` and `?to`
+would fail the `FILTER` on every event and empty the result.
 
 ## 8. Owner: audit and revoke
 

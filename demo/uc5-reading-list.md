@@ -18,8 +18,8 @@ ADMIN=devtoken ./test_data/seed.sh                                  # terminal 2
 ```
 
 The seed created five bibliography entries — four tagged `pods-review-2026`,
-each carrying a private rating and note — a `reading-list` view parameterized
-by curation tag with a per-view ceiling of 500 deliveries, and
+each carrying a private rating and note — a `reading-list` view fixed to that
+curation tag, with a per-view ceiling of 500 deliveries, and
 `REVIEW_GROUP_TOKEN` bounded by: valid 2026-07-05 through 2030-01-01, at most
 200 retrievals, at least 5 seconds apart.
 
@@ -30,9 +30,8 @@ itself performed a demo fetch — so if you see `403 min interval not elapsed`,
 that is the policy working; wait five seconds and retry.
 
 ```sh
-curl -G http://localhost:8000/.engine/views/reading-list \
-  -H "Authorization: Bearer $REVIEW_GROUP_TOKEN" \
-  --data-urlencode "tag=pods-review-2026"
+curl http://localhost:8000/.engine/views/reading-list \
+  -H "Authorization: Bearer $REVIEW_GROUP_TOKEN"
 ```
 
 Four entries return — Berners-Lee 2001, Speicher 2015, Sambra 2016,
@@ -59,9 +58,8 @@ curl -X PUT "http://localhost:8000/.system/tokens/policies/$REVIEW_GROUP_RECORD"
 The group's next request is refused, with the violated constraint named:
 
 ```sh
-curl -sS -w "\nHTTP %{http_code}\n" -G http://localhost:8000/.engine/views/reading-list \
-  -H "Authorization: Bearer $REVIEW_GROUP_TOKEN" \
-  --data-urlencode "tag=pods-review-2026"
+curl -sS -w "\nHTTP %{http_code}\n" http://localhost:8000/.engine/views/reading-list \
+  -H "Authorization: Bearer $REVIEW_GROUP_TOKEN"
 ```
 
 ```

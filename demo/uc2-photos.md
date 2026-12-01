@@ -17,7 +17,7 @@ ADMIN=devtoken ./test_data/seed.sh                                  # terminal 2
 . test_data/tokens.env
 ```
 
-The seed uploaded three real PNGs to `/photos/summer-2026/` with a metadata
+The seed uploaded three real JPEG photos to `/photos/summer-2026/` with a metadata
 resource each (title, capture date, camera — and private GPS coordinates), an
 `album` view projecting only title and date, and `FAMILY_TOKEN`, a grant with
 no policy: a trusted family member.
@@ -25,23 +25,22 @@ no policy: a trusted family member.
 ## Consumer: fetch the album
 
 ```sh
-curl -G http://localhost:8000/.engine/views/album \
-  -H "Authorization: Bearer $FAMILY_TOKEN" \
-  --data-urlencode "album=http://localhost:8000/photos/summer-2026/"
+curl http://localhost:8000/.engine/views/album \
+  -H "Authorization: Bearer $FAMILY_TOKEN"
 ```
 
 ```turtle
-<http://localhost:8000/.engine/blob/album?uri=...beach.png&...>
+<http://localhost:8000/.engine/blob/album?uri=...beach.jpg>
     pho:takenOn "2026-06-28" ;
-    dct:title "Morning at the beach" .
+    dct:title "Evening walk on the beach" .
 
-<http://localhost:8000/.engine/blob/album?uri=...city.png&...>
+<http://localhost:8000/.engine/blob/album?uri=...city.jpg>
     pho:takenOn "2026-07-01" ;
-    dct:title "City lights from the fortress" .
+    dct:title "Skyline from the observation deck" .
 
-<http://localhost:8000/.engine/blob/album?uri=...sunset.png&...>
+<http://localhost:8000/.engine/blob/album?uri=...sunset.jpg>
     pho:takenOn "2026-06-29" ;
-    dct:title "Sunset over the old town" .
+    dct:title "Sunset over the bay" .
 ```
 
 No `pho:gpsLat`, no `pho:gpsLong`, no `pho:camera` — the view never selected
@@ -56,13 +55,13 @@ token:
 
 ```sh
 curl "http://localhost:8000/.engine/blob/album?uri=..." \
-  -H "Authorization: Bearer $FAMILY_TOKEN" --output beach.png
+  -H "Authorization: Bearer $FAMILY_TOKEN" --output beach.jpg
 
-file beach.png
-# beach.png: PNG image data, 96 x 64, 8-bit/color RGB, non-interlaced
+file beach.jpg
+# beach.jpg: JPEG image data, JFIF standard 1.01, ..., 1024x470, components 3
 ```
 
-The pod streamed the binary in its native `image/png` — content negotiation
+The pod streamed the binary in its native `image/jpeg` — content negotiation
 delivering non-RDF resources is the point of this use case. In the
 [test console](../testing_client/README.md)'s consumer role, these same URLs
 appear as download buttons beneath the fetched result.
@@ -74,7 +73,7 @@ consumer token, like every other storage-surface request:
 
 ```sh
 curl -sS -o /dev/null -w "HTTP %{http_code}\n" \
-  http://localhost:8000/photos/summer-2026/beach.png \
+  http://localhost:8000/photos/summer-2026/beach.jpg \
   -H "Authorization: Bearer $FAMILY_TOKEN"
 # HTTP 401
 ```
