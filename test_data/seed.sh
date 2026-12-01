@@ -150,20 +150,20 @@ mint_token FAMILY album
 mint_token CLASSMATE lecture-notes
 mint_token HOUSEHOLD shopping-list
 mint_token REVIEW_GROUP reading-list
-# Single-use demo grant on the param-free shopping-list view (maxRetrievals 1).
+# Single-use demo grant on the shopping-list view (maxRetrievals 1).
 mint_token SINGLE_USE shopping-list
 
 # Demo fetches populate the UC7 access log; run before the policies so the 5s
 # minInterval does not throttle seeding.
-fetch_view "$COLLEAGUE_TOKEN" schedule --data-urlencode "calendar=$BASE/calendar/work/"
+fetch_view "$COLLEAGUE_TOKEN" schedule
 fetch_view "$COLLEAGUE_TOKEN" schedule-window \
-  --data-urlencode "calendar=$BASE/calendar/work/" \
   --data-urlencode "from=2026-07-05" --data-urlencode "to=2026-07-19"
-fetch_view "$FAMILY_TOKEN" album --data-urlencode "album=$BASE/photos/summer-2026/"
+fetch_view "$FAMILY_TOKEN" album
+fetch_view "$CLASSMATE_TOKEN" lecture-notes
 fetch_view "$CLASSMATE_TOKEN" lecture-notes --data-urlencode "lecture=$BASE/notes/linear-algebra/"
 fetch_view "$HOUSEHOLD_TOKEN" shopping-list
 fetch_view "$HOUSEHOLD_TOKEN" shopping-list   # second household member
-fetch_view "$REVIEW_GROUP_TOKEN" reading-list --data-urlencode "tag=pods-review-2026"
+fetch_view "$REVIEW_GROUP_TOKEN" reading-list
 # The single-use grant is deliberately not fetched here so its one retrieval is
 # left for you to spend when testing the ceiling.
 

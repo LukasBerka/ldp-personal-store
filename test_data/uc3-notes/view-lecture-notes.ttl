@@ -1,20 +1,24 @@
 @prefix pod:     <https://lukasberka.github.io/ldp-personal-store/vocab#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
 
-# UC3: share one folder of the note hierarchy with a classmate. The lecture
-# parameter scopes the share to a single course container.
+# UC3: share the note hierarchy with a classmate. The owner's decision is
+# "any of my courses", so the optional lecture parameter only narrows:
+# omitted, the variable stays unbound and every course's notes come back
+# (browse); supplied, the result is scoped to that one course container.
 <> a pod:View ;
    dcterms:title "Lecture notes" ;
-   dcterms:description "All lecture notes of one course: title, topic, date and full text." ;
+   dcterms:description "Lecture notes: title, topic, date and full text. Without parameters returns every course; lecture=<course container IRI> narrows to one course." ;
    pod:constructTemplate """
      PREFIX dct:  <http://purl.org/dc/terms/>
      PREFIX note: <http://example.org/note#>
      CONSTRUCT { ?n dct:title ?t ; note:topic ?topic ;
-                    dct:created ?c ; note:text ?text }
+                    dct:created ?c ; note:text ?text ;
+                    note:course ?lecture }
      WHERE     { ?n dct:title ?t ; note:topic ?topic ;
                     dct:created ?c ; note:text ?text ;
                     note:course ?lecture }
    """ ;
    pod:contentTypeHint "text/turtle" ;
    pod:parameter [ pod:paramName "lecture" ;
-                   pod:paramType "iri" ] .
+                   pod:paramType "iri" ;
+                   pod:optional true ] .

@@ -1,20 +1,19 @@
 @prefix pod:     <https://lukasberka.github.io/ldp-personal-store/vocab#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
 
-# UC2: read access to one album for a family member. The photo URIs in the
-# result are pod resources, so the engine rewrites them to gated
+# UC2: read access to one album for a family member. The album is fixed in the
+# template, so the grant reaches this album and no other. The photo URIs in
+# the result are pod resources, so the engine rewrites them to gated
 # /.engine/blob/ URLs the consumer can stream with the same token; the GPS
 # metadata is never selected.
 <> a pod:View ;
    dcterms:title "Photo album" ;
-   dcterms:description "Photos of one album: image links, titles and capture dates. Image links stream the photo in its native format." ;
+   dcterms:description "Photos of the summer 2026 album: image links, titles and capture dates. Image links stream the photo in its native format." ;
    pod:constructTemplate """
      PREFIX dct: <http://purl.org/dc/terms/>
      PREFIX pho: <http://example.org/photo#>
      CONSTRUCT { ?photo dct:title ?t ; pho:takenOn ?d }
      WHERE     { ?photo dct:title ?t ; pho:takenOn ?d ;
-                        pho:album ?album }
+                        pho:album <http://localhost:8000/photos/summer-2026/> }
    """ ;
-   pod:contentTypeHint "text/turtle" ;
-   pod:parameter [ pod:paramName "album" ;
-                   pod:paramType "iri" ] .
+   pod:contentTypeHint "text/turtle" .
