@@ -1,7 +1,12 @@
-name: Pages demo
+name: Pages
 
-# Publishes the in-browser demo (pages_demo/) to GitHub Pages: the test console plus a
-# pod that runs in the visitor's tab via Pyodide, pre-seeded with the use-case data.
+# Publishes the repository's GitHub Pages site:
+#   /        docs/ as-is — the landing page and the pod: RDF vocabulary (vocab, vocab.ttl),
+#            whose IRIs the code and data depend on, so it must keep resolving unchanged
+#   /demo/   the in-browser demo (pages_demo/): the test console plus a pod that runs in
+#            the visitor's tab via Pyodide, pre-seeded with the use-case data
+# Requires Settings → Pages → Source: "GitHub Actions"; this workflow is then the only
+# publisher, which is why it runs on every push to master, not only demo changes.
 
 on:
   push:
@@ -30,8 +35,14 @@ jobs:
       - name: Sync dependencies
         run: uv sync --locked
 
-      - name: Build demo site
-        run: bash pages_demo/build.sh _site
+      - name: Copy docs (landing page + vocabulary)
+        run: mkdir -p _site && cp -r docs/. _site/
+
+      - name: Build demo
+        run: bash pages_demo/build.sh _site/demo
+
+      - name: Check vocabulary is published
+        run: test -f _site/vocab.html && test -f _site/vocab.ttl
 
       - uses: actions/configure-pages@v5
 
@@ -52,3 +63,19 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+      # The vocabulary IRIs are extensionless (…/vocab#term); fail loudly if the live site
+      # stops resolving them. Retries absorb CDN propagation right after a deploy.
+      - name: Verify vocabulary IRIs resolve
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for path in vocab vocab.ttl demo/; do
+            ok=""
+            for _ in $(seq 10); do
+              if curl -fsS -o /dev/null "${SITE%/}/$path"; then ok=1; break; fi
+              sleep 6
+            done
+            [ -n "$ok" ] || { echo "::error::${SITE%/}/$path does not resolve"; exit 1; }
+            echo "ok: ${SITE%/}/$path"
+          done

@@ -20,7 +20,7 @@ pod-worker.js ── Pyodide ── bridge.py ── httpx.ASGITransport ── 
 - **`build.sh`** starts the real pod (HTTPS, base URI `https://pod.example/`) and runs the
   unchanged `test_data/seed.sh` against it. It zips the resulting storage directory
   (`seed.zip`) and the three packages (`app.zip`). It then copies the console and adds two
-  `<script>` tags to the published copy of its `index.html`, and writes `demo/config.js`
+  `<script>` tags to the published copy of its `index.html`, and writes `runtime/config.js`
   with the seed's tokens and the package versions pinned in `uv.lock`.
 - **`loader.js`** runs before the console's scripts. It points the console at the demo
   pod (`localStorage`) and replaces `window.fetch` so that requests to `https://pod.example`
@@ -41,14 +41,15 @@ requests to it never leave the page.
 
 Each visitor gets a private pod, kept in their browser's IndexedDB across reloads until
 they clear site data, press *Reset demo*, or a new deployment ships different seed data.
-Every build mints fresh tokens, so every deployment re-seeds visitors' pods. Safari
+Every build mints fresh tokens, so every deployment re-seeds visitors' pods. Because the
+workflow redeploys the whole site on every push to `master`, any push resets them. Safari
 deletes the data after 7 days without a visit.
 
 ## Build locally
 
 ```sh
-bash pages_demo/build.sh _site          # needs uv, curl, openssl
-python3 -m http.server 8000 --directory _site
+bash pages_demo/build.sh _site/demo     # needs uv, curl, openssl
+python3 -m http.server 8000 --directory _site   # then open http://localhost:8000/demo/
 ```
 
 Serve it over `http://localhost` or HTTPS: Web Locks and module workers need a secure
@@ -56,7 +57,15 @@ context, so opening `index.html` as a file does not work.
 
 ## Deployment
 
-`.github/workflows/pages.yml` builds and deploys on pushes to `master` and `demo/pages`.
-One-time repository setup: **Settings → Pages → Source: GitHub Actions**. To deploy from
+The repository has one Pages site, shared with the `pod:` vocabulary. Its IRIs
+(`https://lukasberka.github.io/ldp-personal-store/vocab#…`) are used throughout the code
+and data. `.github/workflows/pages.yml` therefore publishes both: `docs/` unchanged at the
+site root, and this demo under `/demo/`. It runs on every push to `master` (and
+`demo/pages`), because once Pages is switched to Actions it is the only thing that
+publishes `docs/` too.
+
+One-time repository setup: **Settings → Pages → Source: GitHub Actions**. That setting
+currently says "Deploy from a branch: master /docs"; until it is switched, the vocabulary
+keeps being served the old way and the demo is not published. To deploy from
 `demo/pages`, also allow that branch under **Settings → Environments → github-pages →
 Deployment branches**; by default only the default branch may deploy.

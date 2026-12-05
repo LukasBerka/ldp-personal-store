@@ -2,7 +2,7 @@
 # Assemble the static GitHub Pages demo: the test console plus a pod that runs in the
 # visitor's browser (Pyodide), pre-loaded with the thesis use-case data.
 #
-# Usage: pages_demo/build.sh [OUT_DIR]        (default: _site/)
+# Usage: pages_demo/build.sh [OUT_DIR]        (default: _site/demo/)
 # Needs: uv, curl, openssl, bash.
 #
 # The seed data is produced by the real pod and the unchanged test_data/seed.sh: a pod
@@ -12,7 +12,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HERE="$ROOT/pages_demo"
-OUT="${1:-$ROOT/_site}"
+OUT="${1:-$ROOT/_site/demo}"
 
 # The pod's virtual origin. .example is reserved (RFC 2606), so no real host can answer
 # it; in the browser, requests to it never leave the page.
@@ -70,12 +70,12 @@ unset CURL_HOME
 
 echo "==> assembling $OUT"
 rm -rf "$OUT"
-mkdir -p "$OUT/demo"
+mkdir -p "$OUT/runtime"
 cp -r "$ROOT/testing_client/." "$OUT/"
 rm -f "$OUT/README.md"
-cp "$HERE/loader.js" "$HERE/pod-worker.js" "$HERE/bridge.py" "$OUT/demo/"
+cp "$HERE/loader.js" "$HERE/pod-worker.js" "$HERE/bridge.py" "$OUT/runtime/"
 
-py - "$ROOT" "$WORK/data" "$OUT/demo" <<'PY'
+py - "$ROOT" "$WORK/data" "$OUT/runtime" <<'PY'
 import sys, zipfile
 from pathlib import Path
 
@@ -94,7 +94,7 @@ PY
 
 # shellcheck disable=SC1091
 . "$WORK/test_data/tokens.env"
-SEED_VERSION="$(py -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest()[:16])" "$OUT/demo/seed.zip")"
+SEED_VERSION="$(py -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest()[:16])" "$OUT/runtime/seed.zip")"
 
 packages=""
 for name in "${PINNED[@]}"; do
@@ -103,7 +103,7 @@ for name in "${PINNED[@]}"; do
   packages+="\"$name==$version\", "
 done
 
-cat > "$OUT/demo/config.js" <<JS
+cat > "$OUT/runtime/config.js" <<JS
 window.LDP_DEMO = {
   podOrigin: "$POD_ORIGIN",
   adminToken: "$ADMIN_TOKEN",
@@ -129,7 +129,7 @@ from pathlib import Path
 
 page = Path(sys.argv[1])
 html = page.read_text(encoding="utf-8")
-tags = '<script src="demo/config.js"></script>\n  <script src="demo/loader.js"></script>\n  '
+tags = '<script src="runtime/config.js"></script>\n  <script src="runtime/loader.js"></script>\n  '
 marker = '<link rel="stylesheet"'
 assert html.count(marker) == 1, "index.html layout changed; update the injection point"
 page.write_text(html.replace(marker, tags + marker), encoding="utf-8")
