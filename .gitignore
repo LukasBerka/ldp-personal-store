@@ -17,3 +17,5 @@ __pycache__/
 
 # Runtime pod data
 data/
+# Built GitHub Pages demo
+_site/
