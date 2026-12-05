@@ -14,6 +14,9 @@
   const SEED_KEY = 'ldpdemo.seed';
   const LOCK = 'ldp-demo-pod';
   const STEAL_KEY = 'ldpdemo.steal';     // set before a reload that should take the pod back
+  // Seed version whose tokens panel was already opened for the visitor. Every deployment
+  // mints fresh tokens, so a new seed opens the panel once more.
+  const TOKENS_SHOWN_KEY = 'ldpdemo.tokensShown';
   const DB = '/pod';                       // IDBFS names its database after the mount point
   const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 
@@ -202,8 +205,8 @@
       return el('div', { class: 'ldpd-tok' }, el('span', {}, label), el('code', {}, token), btn);
     }
 
-    function badge() {
-      const panel = el('div', { class: 'ldpd-panel', hidden: '' },
+    function badge(open) {
+      const panel = el('div', { class: 'ldpd-panel' },
         el('p', {}, 'This pod runs in your browser and is saved locally (IndexedDB), so changes survive reloads. Clearing site data, or a new version of the demo, resets it.'),
         el('h3', {}, 'Owner'),
         tokenRow('Admin token', cfg.adminToken),
@@ -213,10 +216,12 @@
       );
       const pill = el('button', { class: 'ldpd-pill', type: 'button', 'aria-expanded': 'false' },
         el('span', { class: 'ldpd-dot' }), 'Demo pod · in your browser');
-      pill.addEventListener('click', () => {
-        panel.hidden = !panel.hidden;
-        pill.setAttribute('aria-expanded', String(!panel.hidden));
-      });
+      const show = (visible) => {
+        panel.hidden = !visible;
+        pill.setAttribute('aria-expanded', String(visible));
+      };
+      pill.addEventListener('click', () => show(panel.hidden));
+      show(open);
       document.body.append(el('div', { class: 'ldpd-badge' }, panel, pill));
     }
 
@@ -227,13 +232,20 @@
         if (!statusLine) {
           statusLine = el('span', {}, text);
           showCover(...intro(), el('div', { class: 'ldpd-status' }, el('span', { class: 'ldpd-spin' }), statusLine),
-            el('p', {}, 'The first visit downloads about 10 MB. Later visits load from the browser cache.'));
+            el('p', {}, 'The first visit downloads about 10 MB. Later visits load from the browser cache.'),
+            el('p', {}, 'Once it is ready, the owner and consumer tokens for every use case are under the “Demo pod · in your browser” button at the bottom left.'));
         } else {
           statusLine.textContent = text;
         }
       },
       ready() {
-        mount(() => { if (cover) cover.remove(); cover = null; badge(); });
+        mount(() => {
+          if (cover) cover.remove();
+          cover = null;
+          const firstTime = localStorage.getItem(TOKENS_SHOWN_KEY) !== cfg.seedVersion;
+          localStorage.setItem(TOKENS_SHOWN_KEY, cfg.seedVersion);
+          badge(firstTime);
+        });
       },
       error(message) {
         showCover(...intro(), el('p', { class: 'ldpd-err' }, 'The pod failed to start: ' + message),
